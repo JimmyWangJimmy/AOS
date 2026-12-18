@@ -854,7 +854,9 @@ pub struct IpcSizeComparison {
     pub payload_bytes: usize,
     pub http_json_tcp: LatencyStats,
     pub uds_binary_rpc: LatencyStats,
+    pub aos_shared_ring_fresh_write: LatencyStats,
     pub aos_shared_ring: LatencyStats,
+    pub speedup_fresh_vs_http: f64,
     pub speedup_vs_http: f64,
     pub speedup_vs_uds: f64,
 }
@@ -1089,6 +1091,62 @@ fn bench_aos_shared_ring(payload_bytes: usize, iters: usize) -> LatencyStats {
     LatencyStats::from_nanos(nanos, payload_bytes)
 }
 
+/// Honest fresh-write SharedRing benchmark: producer allocates & writes brand-new
+/// payload bytes into mmap SharedRegion on EVERY iteration (no pre-populated shortcut),
+/// then hands off zero-copy to consumer.
+fn bench_aos_shared_ring_fresh_write(payload_bytes: usize, iters: usize) -> LatencyStats {
+    let pool_bytes = (payload_bytes * 4).max(32 * 1024 * 1024);
+    let req_ring = Arc::new(SharedRing::new(64, pool_bytes).unwrap());
+    let ack_ring = Arc::new(SharedRing::new(64, 4096).unwrap());
+    let req_rx = req_ring.clone();
+    let ack_tx = ack_ring.clone();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_bg = stop.clone();
+
+    let consumer = thread::spawn(move || {
+        while !stop_bg.load(Ordering::Acquire) {
+            if let Ok(Some((hdr, slice))) = req_rx.try_pop() {
+                let _marker = std::hint::black_box(slice[0] ^ slice[slice.len() - 1]);
+                let ack = FrameHeader::new(hdr.msg_id, hdr.audit_seq, 2, 1, hdr.cap_id, 0);
+                while ack_tx.try_push(ack).is_err() {
+                    std::hint::spin_loop();
+                }
+            } else {
+                std::hint::spin_loop();
+            }
+        }
+    });
+
+    let src_data = vec![0x5Au8; payload_bytes];
+    let mut nanos = Vec::with_capacity(iters);
+    for i in 0..(iters + 10) {
+        let start = Instant::now();
+        let (off, dst) = req_ring.alloc_zero_copy(payload_bytes).unwrap();
+        dst.copy_from_slice(&src_data);
+        dst[0] = (i & 0xff) as u8;
+        let mut hdr = FrameHeader::new(i as u64, 0, 1, 2, 10, payload_bytes as u32);
+        hdr.flags = flags::ZERO_COPY_REF;
+        hdr.payload_off = off;
+        while req_ring.try_push(hdr).is_err() {
+            std::hint::spin_loop();
+        }
+        loop {
+            if let Ok(Some(_)) = ack_ring.try_pop() {
+                break;
+            }
+            std::hint::spin_loop();
+        }
+        let dt = start.elapsed().as_nanos() as u64;
+        if i >= 10 {
+            nanos.push(dt);
+        }
+    }
+
+    stop.store(true, Ordering::Release);
+    let _ = consumer.join();
+    LatencyStats::from_nanos(nanos, payload_bytes)
+}
+
 fn bench_fanout_broadcast(receivers: usize, payload_bytes: usize, iters: usize) -> FanoutComparison {
     // 1. HTTP/JSON sequential 1->N fanout (each receiver receives a serialized HTTP POST)
     let single_http = bench_http_json_tcp(payload_bytes, iters);
@@ -1206,14 +1264,17 @@ pub fn run_ipc_suite() -> IpcReport {
     for &(label, size, iters) in cases {
         let http = bench_http_json_tcp(size, iters);
         let uds = bench_uds_binary_rpc(size, iters);
+        let aos_fresh = bench_aos_shared_ring_fresh_write(size, iters);
         let aos = bench_aos_shared_ring(size, iters);
         point_to_point.push(IpcSizeComparison {
             label: label.to_string(),
             payload_bytes: size,
+            speedup_fresh_vs_http: http.p50_us / aos_fresh.p50_us.max(0.001),
             speedup_vs_http: http.p50_us / aos.p50_us.max(0.001),
             speedup_vs_uds: uds.p50_us / aos.p50_us.max(0.001),
             http_json_tcp: http,
             uds_binary_rpc: uds,
+            aos_shared_ring_fresh_write: aos_fresh,
             aos_shared_ring: aos,
         });
     }
@@ -1659,12 +1720,14 @@ impl FullBenchmarkReport {
         for (i, row) in self.ipc.point_to_point.iter().enumerate() {
             let comma = if i + 1 < self.ipc.point_to_point.len() { "," } else { "" };
             s.push_str(&format!(
-                "      {{\"label\": {}, \"payload_bytes\": {}, \"http_json_tcp\": {}, \"uds_binary_rpc\": {}, \"aos_shared_ring\": {}, \"speedup_vs_http\": {:.1}, \"speedup_vs_uds\": {:.1}}}{}\n",
+                "      {{\"label\": {}, \"payload_bytes\": {}, \"http_json_tcp\": {}, \"uds_binary_rpc\": {}, \"aos_shared_ring_fresh_write\": {}, \"aos_shared_ring\": {}, \"speedup_fresh_vs_http\": {:.1}, \"speedup_vs_http\": {:.1}, \"speedup_vs_uds\": {:.1}}}{}\n",
                 json_escape(&row.label),
                 row.payload_bytes,
                 row.http_json_tcp.to_json(),
                 row.uds_binary_rpc.to_json(),
+                row.aos_shared_ring_fresh_write.to_json(),
                 row.aos_shared_ring.to_json(),
+                row.speedup_fresh_vs_http,
                 row.speedup_vs_http,
                 row.speedup_vs_uds,
                 comma

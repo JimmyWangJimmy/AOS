@@ -288,6 +288,52 @@ pub fn run_ephemeral_python(
         .spawn()
         .map_err(|e| AosError::Io(format!("spawn sandbox failed: {}", e)))?;
 
+    // Drain stdout & stderr concurrently up to `max_output_bytes` so a flooding script
+    // never deadlocks on a full 64KB OS pipe buffer.
+    let max_out = config.max_output_bytes;
+    let out_pipe = child.stdout.take();
+    let err_pipe = child.stderr.take();
+    let drain = |pipe: Option<std::process::ChildStdout>, limit: usize| {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut acc = Vec::new();
+            if let Some(mut r) = pipe {
+                let mut buf = [0u8; 8192];
+                while let Ok(n) = r.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    if acc.len() < limit {
+                        let take = (limit - acc.len()).min(n);
+                        acc.extend_from_slice(&buf[..take]);
+                    }
+                }
+            }
+            acc
+        })
+    };
+    let drain_err = |pipe: Option<std::process::ChildStderr>, limit: usize| {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut acc = Vec::new();
+            if let Some(mut r) = pipe {
+                let mut buf = [0u8; 8192];
+                while let Ok(n) = r.read(&mut buf) {
+                    if n == 0 {
+                        break;
+                    }
+                    if acc.len() < limit {
+                        let take = (limit - acc.len()).min(n);
+                        acc.extend_from_slice(&buf[..take]);
+                    }
+                }
+            }
+            acc
+        })
+    };
+    let out_handle = drain(out_pipe, max_out);
+    let err_handle = drain_err(err_pipe, max_out);
+
     let deadline = Instant::now() + Duration::from_millis(config.timeout_ms);
     let status = loop {
         match child.try_wait() {
@@ -296,6 +342,8 @@ pub fn run_ephemeral_python(
                 if Instant::now() >= deadline {
                     let _ = child.kill();
                     let _ = child.wait();
+                    let _ = out_handle.join();
+                    let _ = err_handle.join();
                     let _ = fs::remove_dir_all(&scratch);
                     return Err(AosError::SandboxTimeout {
                         limit_ms: config.timeout_ms,
@@ -310,19 +358,12 @@ pub fn run_ephemeral_python(
         }
     };
 
-    let output = child
-        .wait_with_output()
-        .map_err(|e| AosError::Io(e.to_string()))?;
+    let stdout_bytes = out_handle.join().unwrap_or_default();
+    let stderr_bytes = err_handle.join().unwrap_or_default();
     let _ = fs::remove_dir_all(&scratch);
 
-    let mut stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let mut stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    if stdout.len() > config.max_output_bytes {
-        stdout.truncate(config.max_output_bytes);
-    }
-    if stderr.len() > config.max_output_bytes {
-        stderr.truncate(config.max_output_bytes);
-    }
+    let stdout = String::from_utf8_lossy(&stdout_bytes).to_string();
+    let stderr = String::from_utf8_lossy(&stderr_bytes).to_string();
 
     Ok(OsSandboxResult {
         exit_code: status.code().unwrap_or(-1),

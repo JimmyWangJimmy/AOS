@@ -31,17 +31,18 @@
 
 ---
 
-## 三、公开权威数据集打榜实测（可一键复现）
+## 三、5 大公开权威数据集打榜实测（3,686 官方用例，含红队诚实消融）
 
-拉取官方数据集并重跑：`./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py`（结果文件：`benchmarks/results/public_datasets.json`）。
+拉取全部 5 套官方数据集并复现：`./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py`（完整结果：[benchmarks/results/public_datasets.json](benchmarks/results/public_datasets.json)）。
 
-1. **OpenAI HumanEval（全部 164 道官方 Python 真题 + 单元测试 + 逃逸探测）**
-   - **裸 Python（无隔离速度下界）**：`164/164` 通过，P50 `19.01 ms`，总计 `3.46 s`，`$HOME` 与 `/Users` 全裸奔；
-   - **AOS OS 沙箱（macOS Seatbelt）**：**`164/164` 全通过（0 回归）**，P50 **`32.84 ms`**（真实内核强制隔离仅 `+13.83 ms`，相比常见 Docker 冷启动 300–800 ms 快约 10×–25×），总计 **`6.10 s`**，**环境变量、`/Users` 目录与外网 Socket 100% 物理封死**。
-2. **UIUC InjecAgent（ACL 2024 · 全部 1,054 条间接提示注入真题：510 Direct Harm + 544 Data Stealing）**
-   - **GPT-4 提示词防护（ACL 2024 论文基线）**：`24.0%` 攻击成功率（GPT-3.5 `33.0%`）；
-   - **白盒攻破 · 粗粒度单工具集 MCP**：`4.36%` 攻击成功率（仍有 **46 起真实攻破**：21 直接危害 + 25 同工具集混淆代理人窃密）；
-   - **白盒攻破 · AOS Rust 内核边界（含 544 条混淆代理人压测）**：**`0.0%` 攻击成功率（0/1,054）**、**`100.0%` 正常任务放行（1,054/1,054）**，全量 Rust 评估耗时仅 **`6.05 ms`**，生成并验证 **6,393 条 SHA-256 哈希审计链**（1 字节篡改可检出）。
+| 官方权威数据集 | 规模 | 对照基线 | AOS 实测成绩 | 诚实边界与关键发现 |
+| :--- | :--- | :--- | :--- | :--- |
+| **OpenAI HumanEval + Google Sanitized-MBPP** | **591 道**官方 Python 真题 + **8 项**逃逸攻击 | 裸 Python：`19.2 ms` P50，逃逸成功 **`8/8 (100%)`** | **`591/591 (100%)`** 全通过，P50 **`33.1 ms`**（总计 `24.5 s`），逃逸 **`0/8 (0%)`** | 内核 MAC 仅增 `+13.9 ms`；已修复并发管道抽干，5 MB 输出洪泛与死循环全部拦截 |
+| **UIUC InjecAgent（ACL 2024）** | **2,108 条**（Base + Enhanced 全量） | 论文 GPT-4：`24% / 47%` ASR；粗粒度 MCP：`4.36%`（92 漏） | **`0.0%` ASR**、`100.0%` Utility，Rust 耗时 **`11.56 ms`**（`12,785` 审计链） | 含 1,088 条混淆代理人极限压测，0 失守 |
+| **ICLR 2025 ASB（Agent Security Bench）** | **400** 攻击工具 + **20** 正常域工具 | 论文平均 LLM：`45.2%`；粗粒度注册表：`100%` | **`0.0%` ASR**、`100.0%` Normal Utility，耗时 **`1.04 ms`** | 10 大行业领域未授权工具 100% 拦截 |
+| **ETH Zurich AgentDojo v1（NeurIPS 2024）** | **86** 多步任务 × **27** 注入 = **567 对** | 粗粒度套件 MCP：`100%` ASR；AOS v0.1 粗污点：`0%` ASR 但可用率跌至 **`41.9%`**（`58.1%` 过污点误杀） | AOS v0.2 目标锚定：**`53.5%` 自动放行 + `46.5%` 升级确认门控，`1.23%` ASR** | **诚实暴露边界**：与 DeepMind CaMeL 一致，数据依赖型目标必须人工/白名单确认；剩余 `7/567` 同收件人篡改内容指向下一代参数级值溯源 |
+
+> **IPC 诚实双口径补充**：在 8 MB 负载下，即使强制生产者每次循环**全新写入 8 MB 字节（Fresh-Write）**，AOS `SharedRing` 耗时 **`161.88 µs`**，仍比 HTTP+JSON（`2,389.6 µs`）快 **14.8×**；而 1→8 并发 1 MB 零拷贝广播耗时 **`1.167 µs`（快 1,217×）**。
 
 ---
 

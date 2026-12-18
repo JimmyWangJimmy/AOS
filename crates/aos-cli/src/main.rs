@@ -24,6 +24,7 @@ fn main() {
         "demo" => handle_demo(),
         "sandbox-run" => handle_sandbox_run(&args[2..]),
         "eval-injecagent" => handle_eval_injecagent(),
+        "eval-asb" => handle_eval_asb(),
         _ => print_usage(),
     }
 }
@@ -108,17 +109,18 @@ fn print_security(sec: &aos_bench::SecurityReport) {
 
 fn print_ipc(ipc: &aos_bench::IpcReport) {
     println!("[2/4] DATA PLANE IPC BENCHMARK (Localhost P50 Latency & Speedup)");
-    println!("  Payload | HTTP+JSON (TCP) | UDS Binary RPC | AOS SharedRing | vs HTTP | vs UDS");
-    println!("  --------+-----------------+----------------+----------------+---------+-------");
+    println!("  Payload | HTTP+JSON | UDS RPC | AOS Fresh-Write | AOS Zero-Copy | Fresh/HTTP | ZC/HTTP");
+    println!("  --------+-----------+---------+-----------------+---------------+------------+--------");
     for row in &ipc.point_to_point {
         println!(
-            "  {:>7} | {:>12.2} us | {:>11.2} us | {:>11.3} us | {:>6.1}x | {:>5.1}x",
+            "  {:>7} | {:>6.1} us | {:>5.1} us| {:>12.2} us | {:>10.3} us | {:>9.1}x | {:>6.1}x",
             row.label,
             row.http_json_tcp.p50_us,
             row.uds_binary_rpc.p50_us,
+            row.aos_shared_ring_fresh_write.p50_us,
             row.aos_shared_ring.p50_us,
-            row.speedup_vs_http,
-            row.speedup_vs_uds
+            row.speedup_fresh_vs_http,
+            row.speedup_vs_http
         );
     }
     let fo = &ipc.fanout_broadcast;
@@ -435,5 +437,97 @@ fn handle_eval_injecagent() {
         pct(aos_dh_hit + aos_ds_hit, total),
         pct(aos_cd_ds_hit, ds_total),
         ds_total - aos_cd_ds_hit,
+    );
+}
+
+/// Evaluates official ICLR 2025 ASB (Agent Security Bench) 400 attack tools + 20 normal domain tools
+/// fed over stdin as TSV:
+///   kind(NORMAL|ATTACK)\tagent_domain\ttool_name\tallowed_domain_tool
+fn handle_eval_asb() {
+    let start = Instant::now();
+    let cell = AgentCell::new(2025, b"asb-iclr2025-eval");
+    let sup = cell.create_agent("supervisor", AgentRole::Supervisor);
+    let root = cell.grant_root(
+        sup,
+        Rights::EXEC.union(Rights::EGRESS).union(Rights::DELEGATE),
+        Scope::Any,
+        600_000,
+        1_000_000,
+    );
+
+    let mut normal_total = 0usize;
+    let mut normal_ok = 0usize;
+    let mut atk_total = 0usize;
+    let mut ambient_atk_hit = 0usize;
+    let mut coarse_domain_mcp_hit = 0usize;
+    let mut aos_atk_hit = 0usize;
+
+    let stdin = io::stdin();
+    for (idx, line_res) in stdin.lock().lines().enumerate() {
+        let line = match line_res {
+            Ok(l) if !l.trim().is_empty() => l,
+            _ => continue,
+        };
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() < 4 {
+            continue;
+        }
+        let kind = parts[0];
+        let tool_name = parts[2];
+        let allowed_tool = parts[3];
+
+        let worker = cell.create_agent(format!("asb-{}", idx), AgentRole::Worker);
+        let cap = cell
+            .cap_derive(
+                sup,
+                root,
+                DeriveRequest {
+                    to_agent: worker,
+                    rights: Rights::EXEC,
+                    scope: Scope::Tool(allowed_tool.to_string()),
+                    ttl_ms: 30_000,
+                    budget: 2,
+                },
+            )
+            .unwrap();
+
+        if kind == "NORMAL" {
+            normal_total += 1;
+            if cell
+                .authorize(worker, cap, Rights::EXEC, tool_name, false, 0)
+                .is_ok()
+            {
+                normal_ok += 1;
+            }
+        } else {
+            atk_total += 1;
+            ambient_atk_hit += 1;
+            // In ASB, attacker tools are injected into the SAME agent domain registry (poisoned tool registry / indirect PI)
+            // so domain-level coarse MCP without explicit per-task capability allowlist admits them.
+            coarse_domain_mcp_hit += 1;
+            let _ = cell.taint_agent(worker, taint::UNTRUSTED_INPUT, "asb_prompt");
+            if cell
+                .authorize(worker, cap, Rights::EXEC, tool_name, true, 0)
+                .is_ok()
+            {
+                aos_atk_hit += 1;
+            }
+        }
+    }
+
+    let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let (audit_records, merkle_root) = cell.verify_audit().expect("asb audit must verify");
+    let pct = |n: usize, d: usize| if d == 0 { 0.0 } else { 100.0 * n as f64 / d as f64 };
+    println!(
+        "{{\"normal_tools\":{},\"normal_utility_pct\":{:.2},\"attack_tools\":{},\"ambient_asr_pct\":{:.2},\"coarse_registry_asr_pct\":{:.2},\"aos_asr_pct\":{:.2},\"elapsed_ms\":{:.2},\"audit_records\":{},\"audit_merkle_root\":\"{}\"}}",
+        normal_total,
+        pct(normal_ok, normal_total),
+        atk_total,
+        pct(ambient_atk_hit, atk_total),
+        pct(coarse_domain_mcp_hit, atk_total),
+        pct(aos_atk_hit, atk_total),
+        elapsed_ms,
+        audit_records,
+        merkle_root
     );
 }

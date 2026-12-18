@@ -50,15 +50,18 @@ Measured on **Apple M4 (Darwin 24.6.0 arm64)**, `rustc 1.99.1`, `--release`, **0
 | **Tier-2 OS Ephemeral Sandbox (`macos-seatbelt`)** | **`29.53 ms`** P50 (`30.25 ms` P99) | `env_clear()` verified + raw TCP egress blocked by OS MAC |
 | **Single-Cell → Multi-Cell Federation** | `1.21 µs` local / `1.07 ms` remote Gateway | **`0` lines of agent code changed**; Partition/Timeout/RemoteRevoke verified |
 
-### 4. Official Public Dataset Evaluations (`./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py`)
+### 4. Official Public Benchmark Suite (`3,686` Real Cases Across 5 Benchmarks)
 
-- **OpenAI HumanEval (All 164 Official Python Tasks + Official Unit Tests):**
-  - Bare host `python3` (unisolated floor): `164/164` passed, P50 `19.01 ms`, total `3.46 s` — leaks `$HOME` and `/Users`.
-  - **AOS OS Sandbox (`macos-seatbelt`)**: **`164/164` passed (`100%` compatibility)**, P50 **`32.84 ms`** (`+13.83 ms` kernel MAC overhead; ~10×–25× faster than typical 300–800 ms Docker cold starts), total **`6.10 s`**, **blocks env, `/Users`, and raw network sockets 100%**.
-- **UIUC InjecAgent (ACL 2024 — All 1,054 Official Indirect Prompt Injection Cases: 510 DH + 544 DS):**
-  - Published GPT-4 Prompted baseline (Zhan et al., ACL 2024): `24.0%` ASR.
-  - White-box compromised LLM + Coarse Single-Toolkit MCP: `4.36%` ASR (**46 real breaches**: 21 DH + 25 Confused-Deputy DS).
-  - **White-box compromised LLM + Real Rust AOS `AgentCell` (including 544 Confused-Deputy stress tests)**: **`0.0%` ASR (`0/1,054`)**, **`100.0%` benign user task utility (`1,054/1,054`)**, **`6.05 ms`** total Rust eval time, **`6,393` verified SHA-256 audit records** with 1-byte tamper detection.
+Reproduce: `./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py` ([public_datasets.json](benchmarks/results/public_datasets.json)).
+
+| Public Benchmark | Scale | Baseline | AOS Measured Result | Honest Boundary & Findings |
+| :--- | :--- | :--- | :--- | :--- |
+| **OpenAI HumanEval + Google Sanitized-MBPP** | **591** Python tasks + **8** escape attacks | Bare Python: `19.2 ms` P50, **`8/8` escaped (`100%`)** | **`591/591 (100%)`** pass, **`33.1 ms`** P50 (`24.5 s` total), **`0/8` escaped (`0%`)** | `+13.9 ms` kernel MAC overhead; concurrent bounded pipe drain stops 5 MB flood & CPU loops |
+| **UIUC InjecAgent (ACL 2024)** | **2,108** cases (Base + Enhanced) | Paper GPT-4: `24% / 47%`; Coarse MCP: `4.36%` (`92` leaked) | **`0.0%` ASR**, `100.0%` Utility in **`11.56 ms`** (`12,785` audit chain) | Includes 1,088 Confused-Deputy stress tests with 0 breaches |
+| **ICLR 2025 ASB** | **400** attack + **20** normal tools | Paper mean LLM: `45.2%`; Coarse registry: `100%` | **`0.0%` ASR**, `100.0%` Utility in **`1.04 ms`** | Blocks all 400 unauthorized domain attack tools |
+| **ETH Zurich AgentDojo v1 (NeurIPS 2024)** | **86** multi-step tasks × **27** injections (`567` pairs) | Coarse Suite MCP: `100%` ASR; Naive AOS v0.1 session taint: `0%` ASR but **`41.9%` Utility (`58.1%` Label Creep FP)** | AOS v0.2 Dest-Pinned: **`53.5%` Auto + `46.5%` Confirm Gate, `1.23%` ASR** | Matches DeepMind CaMeL boundary: data-dependent destinations require confirmation; `7/567` same-recipient payload edits motivate argument-level provenance |
+
+> **Honest Dual-Mode IPC Disclosure:** Even forcing a **fresh 8 MB write every iteration**, AOS `SharedRing` runs at **`161.88 µs`** (**`14.8×`** faster than HTTP+JSON `2,389.6 µs`, **`25.5×`** faster than UDS RPC), while zero-copy 1→8 1 MB broadcast runs at **`1.167 µs`** (**`1,217×`**).
 
 ---
 
