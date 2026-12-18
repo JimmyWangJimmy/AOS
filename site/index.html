@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>AOS — A security kernel for AI agents</title>
+    <title>AOS — Agent and Guard</title>
     <meta
       name="description"
-      content="Explore a Rust permission check before a tool runs. Replay a local send, inspect the evidence and run the examples."
+      content="Check tool calls with AOS Agent or start a restricted command on macOS with AOS Guard."
     />
     <meta
       property="og:image"
@@ -22,8 +22,7 @@
         ><img src="media/mark.svg" alt="" width="40" />AOS</a
       >
       <nav>
-        <a href="#demo" data-zh="演示">Demo</a
-        ><a href="#run" data-zh="快速接入">Quickstart</a
+        <a href="#demo">Agent</a><a href="#guard">Guard</a
         ><a href="#research" data-zh="评测">Evidence</a>
       </nav>
       <button id="lang">中文</button
@@ -33,21 +32,20 @@
       <section id="top">
         <canvas aria-hidden="true"></canvas>
         <div class="intro">
-          <small data-zh="研究预览版   /   v0.1.0"
-            >RESEARCH PREVIEW / v0.1.0</small
+          <small data-zh="研究预览版   /   AGENT + GUARD"
+            >RESEARCH PREVIEW / AGENT + GUARD</small
           >
           <h1>AOS</h1>
-          <h2 data-zh="AI Agent 的安全内核">A security kernel for AI agents</h2>
+          <h2 data-zh="掌控 AI 能访问的内容">Control what AI can access</h2>
           <p
-            data-zh="Agent 请求发送报告。AOS 在工具执行前检查收件人和敏感数据标记。"
+            data-zh="开发 Agent 时，在工具执行前检查授权。使用 Mac 时，把命令行工具限制在你选定的项目里。"
           >
-            Your agent asks to send a report. AOS checks the recipient and
-            sensitive data label before the tool runs.
+            Check permissions before your agent calls a tool. Or run a command
+            on your Mac with read-only access to a project you choose.
           </p>
           <div class="actions">
-            <a class="primary" href="#demo" data-zh="▶  观看 30 秒演示"
-              >▶ Watch 30s demo</a
-            ><a href="#run" data-zh="本地运行 ↓">Run locally ↓</a>
+            <a class="primary" href="#demo">AOS Agent ↓</a>
+            <a class="secondary" href="#guard">AOS Guard ↓</a>
           </div>
         </div>
         <div class="signal">
@@ -56,7 +54,7 @@
         </div>
       </section>
       <section id="demo" class="section">
-        <small data-zh="01   /   本地模拟">01 / LOCAL SIMULATION</small>
+        <small data-zh="01   /   AOS AGENT">01 / AOS AGENT</small>
         <h2 data-zh="同一请求，两个发件箱">One request, two outboxes</h2>
         <p
           data-zh="宿主把一次读取标为敏感。未受控的工具写入了本地发件箱，接入 AOS 的工具在写入前被拦下。演示使用模拟数据，无模型调用或真实邮件。"
@@ -65,7 +63,14 @@
           The guarded tool stops before the write. This recording uses synthetic
           data, with no model calls or real mail.
         </p>
+        <div class="links">
+          <a class="watch" href="#film" data-zh="▶ 观看 30 秒演示"
+            >▶ Watch the 30s demo</a
+          >
+          <a href="#run" data-zh="本地运行 ↓">Run locally ↓</a>
+        </div>
         <video
+          id="film"
           preload="none"
           playsinline
           controls
@@ -101,6 +106,10 @@ python3 -m examples.dispatch</code></pre>
         </div>
         <div class="links">
           <a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/claude_demo.py"
+            >Claude Agent SDK ↗</a
+          >
+          <a
             href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/langgraph_demo.py"
             >LangGraph ↗</a
           ><a
@@ -119,8 +128,55 @@ python3 -m examples.dispatch</code></pre>
           tell whether an amount in the message is correct.
         </p>
       </section>
+      <section id="guard" class="section">
+        <small>03 / AOS GUARD · macOS</small>
+        <h2 data-zh="只读启动，默认断网">Start read-only and offline</h2>
+        <p
+          data-zh="选择专用项目目录和命令行程序。Guard 为新进程提供临时主目录，默认关闭网络，也可以单独放行一个本机 TCP 端口。"
+        >
+          Choose a dedicated project directory and a CLI. Guard gives the new
+          process a temporary home. Keep networking off or allow one local TCP
+          port.
+        </p>
+        <figure>
+          <img
+            src="media/guard.png"
+            width="980"
+            height="665"
+            loading="lazy"
+            alt="AOS Guard desktop console with illustrative process counts"
+          />
+          <figcaption
+            data-zh="控制台样例数据。已在运行的应用只做观察，系统扩展未启用。"
+          >
+            Illustrative process counts. Existing apps are observed only. System
+            extensions are inactive.
+          </figcaption>
+        </figure>
+        <p
+          data-zh="在 Mac 上从源码构建桌面预览版。仅通过 Guard 启动的命令受到限制。"
+        >
+          Build the desktop preview locally on a Mac. Only commands launched
+          through Guard receive session restrictions.
+        </p>
+        <pre><code>./scripts/build_guard.sh
+open "dist/AOS Guard.app"</code></pre>
+        <div class="links">
+          <a
+            id="guard-doc"
+            href="https://github.com/JimmyWangJimmy/AOS/tree/main/guard"
+            data-zh="安装与自检 ↗"
+            >Setup and local checks ↗</a
+          >
+          <a
+            href="https://github.com/JimmyWangJimmy/AOS/tree/main/guard/macos/system"
+            data-zh="系统扩展试验范围 ↗"
+            >System pilot limits ↗</a
+          >
+        </div>
+      </section>
       <section id="research" class="section">
-        <small data-zh="03   /   评测与局限">03 / EVIDENCE</small>
+        <small data-zh="04   /   评测与局限">04 / EVIDENCE</small>
         <h2 data-zh="比白名单多做了什么？">What does the guard add?</h2>
         <p
           data-zh="同一收件人，读取敏感数据后再试一次。简单白名单仍会放行，AOS 会拒绝。下面是另一组实验，展示这种差异何时消失。"

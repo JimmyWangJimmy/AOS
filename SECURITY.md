@@ -19,6 +19,13 @@ The [Python guard](examples/README.md) relies on a trusted host to bind the reci
 
 Linux filters creation of IPv4/IPv6 sockets. It does not provide a filesystem jail or a general resource quota. macOS uses a separate Seatbelt profile with path rules. Use dedicated isolation for hostile workloads. Keep the experimental verifier private and away from credentials. The public Pages demo is a static recording.
 
+## Agent and Guard boundaries
+
+- [AOS Agent](agent/) provides a cooperative host boundary. Snapshot reads are approved strings, never model-selected paths. Assume any returned data may reach the provider. The Claude SDK example is independent of the desktop launcher.
+- [AOS Guard](guard/) samples macOS process names and descriptor counts. This does not prove that a file was opened, read or transmitted by a particular tool. The local app does not register system extensions.
+- Guard launches a single noninteractive command through the deprecated macOS sandbox-exec utility. Runtime files, metadata, the executable and ordinary files under the approved workspace are visible. The local TCP exception trusts the selected listener. Do not grant unreviewed repositories, production credentials, untrusted loopback services or high-risk binaries. The stop control addresses the supervised process group.
+- The [system pilot](guard/macos/system/) is separate source requiring provisioning, OS approvals and live testing. Its basename matching and narrow deny rules do not constitute comprehensive device protection. Compiling the providers does not activate them.
+
 ## Reporting a Vulnerability
 
 Please **do not** open a public GitHub issue for security-sensitive vulnerabilities (sandbox escape, capability forgery, taint bypass, or memory safety flaws).

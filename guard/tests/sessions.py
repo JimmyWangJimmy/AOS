@@ -52,6 +52,8 @@ class Sessions(unittest.TestCase):
         result = invoke("run", "/bin/sh", "--workspace", self.project,
                         "--", "-c", 'echo "$HOME"; exit 17')
         self.assertEqual(result.returncode, 17)
+        self.assertRegex(result.stderr, r"3 lifecycle records · [a-f0-9]{64}")
+        self.assertNotIn(str(self.project), result.stderr)
         home = result.stdout.strip()
         self.assertTrue(home.startswith("/private/tmp/aos-"))
         self.assertFalse(Path(home).exists())
@@ -68,6 +70,20 @@ class Sessions(unittest.TestCase):
             finally:
                 if proc.poll() is None:
                     proc.terminate()
+
+    def test_background_worker_retires_with_leader(self):
+        # A surviving child would retain stdout until the timeout.
+        result = invoke("run", "/bin/sh", "--workspace", self.project,
+                        "--", "-c", "/bin/sleep 30 & echo done")
+        self.assertEqual((result.returncode, result.stdout.strip()), (0, "done"))
+
+    def test_packaged_session(self):
+        bundled = CLI.parents[2] / "dist/AOS Guard.app/Contents/Helpers/aos"
+        if not bundled.is_file():
+            self.skipTest("Run scripts/build_guard.sh to exercise the app bundle")
+        result = subprocess.run([bundled, "run", "/bin/cat", "--workspace", self.project,
+                                 "--", "note"], capture_output=True, text=True, timeout=5)
+        self.assertEqual((result.returncode, result.stdout), (0, "safe"))
 
     def test_regular_secret_names(self):
         for item in (".env.local", "id_ed25519", "auth.PEM", "client.key", "vault.kdbx"):

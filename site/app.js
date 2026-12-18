@@ -8,9 +8,10 @@ function translate() {
   document.documentElement.lang = zh ? "zh" : "en";
   $("#lang").textContent = zh ? "EN" : "中文";
   for (const [node, en] of labels) node.textContent = zh ? node.dataset.zh : en;
-  document.title = zh
-    ? "AOS — AI Agent 的安全内核"
-    : "AOS — A security kernel for AI agents";
+  $("#guard-doc").href =
+    "https://github.com/JimmyWangJimmy/AOS/" +
+    (zh ? "blob/main/guard/README.zh-CN.md" : "tree/main/guard");
+  document.title = zh ? "AOS — Agent 与 Guard" : "AOS — Agent and Guard";
 }
 $("#lang").onclick = () => {
   const u = new URL(location.href);
@@ -121,7 +122,7 @@ new IntersectionObserver(([entry]) => {
   resize();
 }).observe(canvas);
 reduced.addEventListener("change", resize);
-$(".primary").addEventListener("click", () => {
+$(".watch").addEventListener("click", () => {
   $("video")
     .play()
     .catch(() => {});

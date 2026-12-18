@@ -1,4 +1,5 @@
-use aos_proto::json_escape;
+use aos_kernel::{AuditKind, AuditLog};
+use aos_proto::{crypto, json_escape};
 use std::collections::HashMap;
 use std::env;
 use std::fs::{self, DirBuilder};
@@ -20,9 +21,39 @@ extern "C" fn stop(_: i32) {
 }
 extern "C" {
     fn kill(pid: i32, sig: i32) -> i32;
+    fn waitid(kind: i32, id: u32, info: *mut DarwinSigInfo, options: i32) -> i32;
     fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
     fn getdtablesize() -> i32;
     fn fcntl(fd: i32, cmd: i32, ...) -> i32;
+}
+
+// Darwin siginfo_t begins with signo, errno, code and PID. Keep the tail
+// opaque and aligned. WNOWAIT holds the leader PID until group cleanup.
+#[repr(C)]
+struct DarwinSigInfo {
+    prefix: [i32; 3],
+    pid: i32,
+    tail: [u64; 32],
+}
+
+fn leader_finished(pid: i32) -> io::Result<bool> {
+    const P_PID: i32 = 1;
+    const WNOHANG: i32 = 1;
+    const WEXITED: i32 = 4;
+    const WNOWAIT: i32 = 0x20;
+    let mut info = DarwinSigInfo {
+        prefix: [0; 3],
+        pid: 0,
+        tail: [0; 32],
+    };
+    // SAFETY: info is a writable, zeroed, oversized buffer for Darwin siginfo_t.
+    if unsafe { waitid(P_PID, pid as u32, &mut info, WNOHANG | WEXITED | WNOWAIT) } < 0 {
+        let err = io::Error::last_os_error();
+        if err.kind() != io::ErrorKind::Interrupted {
+            return Err(err);
+        }
+    }
+    Ok(info.pid == pid)
 }
 
 struct Scratch(PathBuf);
@@ -198,8 +229,31 @@ fn run(args: &[String]) -> io::Result<i32> {
             signal(sig, stop);
         }
     }
+    // Keep only non-sensitive lifecycle data in memory, never argv, content or paths.
+    let mut audit = AuditLog::new();
+    let mode = if policy.port.is_some() {
+        "local-port"
+    } else {
+        "offline"
+    };
+    let request = audit.append(
+        0,
+        AuditKind::SandboxExec,
+        0,
+        0,
+        0,
+        format!("request read-only {mode}"),
+    );
     let mut child = cmd.spawn()?;
     let pgid = child.id() as i32;
+    let spawned = audit.append(
+        request,
+        AuditKind::SandboxExec,
+        pgid as u64,
+        0,
+        0,
+        "launcher spawned",
+    );
     eprintln!(
         "AOS Guard · PID {pgid} · read-only project · {}",
         policy
@@ -208,27 +262,49 @@ fn run(args: &[String]) -> io::Result<i32> {
             .unwrap_or_else(|| "offline".to_string())
     );
     let start = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
+    let finished = loop {
+        match leader_finished(pgid) {
+            Ok(true) => break true,
+            Ok(false) => (),
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(error);
+            }
         }
         if STOP.load(Ordering::Relaxed) || start.elapsed() >= Duration::from_secs(3600) {
-            // Only this foreground session's own process group.
-            unsafe {
-                kill(-pgid, 9);
-            }
-            let _ = child.kill();
-            break child.wait()?;
+            break false;
         }
         std::thread::sleep(Duration::from_millis(40));
     };
-    // Retire any remaining same-group workers after the leader finishes.
+    // Signal only the private group, while the unreaped leader still owns this PID.
     unsafe {
         kill(-pgid, 9);
     }
-    Ok(status
+    if !finished {
+        let _ = child.kill();
+    }
+    let status = child.wait()?;
+    let code = status
         .code()
-        .unwrap_or_else(|| 128 + status.signal().unwrap_or(1)))
+        .unwrap_or_else(|| 128 + status.signal().unwrap_or(1));
+    audit.append(
+        spawned,
+        AuditKind::SandboxExec,
+        pgid as u64,
+        0,
+        0,
+        format!("exit {code} stop_requested={}", !finished),
+    );
+    let root = audit
+        .verify_integrity()
+        .map_err(|_| io::Error::other("session audit mismatch"))?;
+    eprintln!(
+        "AOS Guard · {} lifecycle records · {}",
+        audit.len(),
+        crypto::hex_encode(&root)
+    );
+    Ok(code)
 }
 
 // FD types only. Do not request paths, remote addresses, command lines or payloads.

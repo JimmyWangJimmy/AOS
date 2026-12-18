@@ -7,3 +7,4 @@ description = "macOS process inventory and restricted command launcher"
 
 [dependencies]
 aos-proto = { path = "../aos-proto" }
+aos-kernel = { path = "../aos-kernel" }

@@ -324,3 +324,38 @@ footer {
     padding: 14px 10px;
   }
 }
+.secondary {
+  border: 1px solid #54665e;
+  border-radius: 5px;
+  padding: 17px 23px;
+}
+figure {
+  margin: 40px 0 0;
+}
+figure img {
+  width: 100%;
+  height: auto;
+  max-width: 980px;
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+figcaption {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--soft);
+  margin-top: 15px;
+}
+@media (max-width: 800px) {
+  .secondary {
+    padding: 15px;
+  }
+}
+@media (max-width: 370px) {
+  .secondary {
+    padding: 13px 9px;
+  }
+  small {
+    font-size: 12px;
+  }
+}
