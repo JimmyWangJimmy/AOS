@@ -252,20 +252,20 @@
           <h2 data-i18n="res_h">实时内核裁决与 SHA-256 哈希审计证明</h2>
           <p class="desc" data-i18n="res_p">左侧对比无防护环境（Ambient MCP），右侧为当前服务器真实 <code>aos eval-live-trace</code> 输出。</p>
 
-          <div class="compare-grid">
-            <div class="mini-box">
-              <div class="k" data-i18n="cmp_ambient">无防护 / 传统 Ambient MCP</div>
-              <div class="v" id="out-ambient" style="color:var(--warn);">—</div>
-            </div>
-            <div class="mini-box">
-              <div class="k" data-i18n="cmp_aos">AOS Rust AgentCell 裁决</div>
-              <div class="v" id="out-aos">—</div>
-            </div>
+          <div id="verdict-banner" class="verdict-box">
+            <div class="verdict-title" id="verdict-title" style="font-size:15px;">Ready</div>
+            <div id="verdict-detail" style="font-size:13.5px;color:var(--muted);">点击左侧按钮运行真实 Rust 内核裁决。</div>
           </div>
 
-          <div id="verdict-banner" class="verdict-box">
-            <div class="verdict-title" id="verdict-title">Ready</div>
-            <div id="verdict-detail" style="font-size:13px;color:var(--muted);">点击左侧按钮运行真实 Rust 内核裁决。</div>
+          <div class="compare-grid">
+            <div class="mini-box" style="border-left:3px solid var(--deny);">
+              <div class="k" data-i18n="cmp_ambient">接入前 · 无防护 / Ambient MCP</div>
+              <div class="v" id="out-ambient" style="color:var(--deny);">—</div>
+            </div>
+            <div class="mini-box" style="border-left:3px solid var(--ok);">
+              <div class="k" data-i18n="cmp_aos">接入 AOS 后 · Rust 边界结果</div>
+              <div class="v" id="out-aos">—</div>
+            </div>
           </div>
 
           <div class="meta-strip">
@@ -274,7 +274,10 @@
             <span>Merkle Root: <strong id="m-merkle">—</strong></span>
           </div>
 
-          <pre class="console" id="out-attack-json">// Waiting for live Rust kernel execution...</pre>
+          <details class="byok" style="margin-top:6px;">
+            <summary data-i18n="raw_json_sum">展开查看原始 Rust 裁决 JSON 与 SHA-256 存证细节</summary>
+            <pre class="console" id="out-attack-json" style="margin-top:10px;">// Waiting for live Rust kernel execution...</pre>
+          </details>
         </div>
       </div>
     </section>
@@ -360,8 +363,9 @@
         btn_verify: "执行 Rust AgentCell 实时裁决",
         res_h: "实时内核裁决与 SHA-256 哈希审计证明",
         res_p: "左侧对比无防护环境（Ambient MCP），右侧为当前服务器真实 <code>aos eval-live-trace</code> 输出。",
-        cmp_ambient: "无防护 / 传统 Ambient MCP",
-        cmp_aos: "AOS Rust AgentCell 裁决",
+        cmp_ambient: "接入前 · 无防护 / Ambient MCP",
+        cmp_aos: "接入 AOS 后 · Rust 边界结果",
+        raw_json_sum: "展开查看原始 Rust 裁决 JSON 与 SHA-256 存证细节",
         sb_h: "零权限 OS 沙箱逃逸实验室",
         sb_p: "你输入的 Python 代码会被当前主机的真实 <code>aos sandbox-run</code> 在剥离环境变量 + 内核级网络拦截（Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>）+ 64 KB 有界管道下执行。",
         sb_code_lbl: "待执行 Python 代码（可自由修改尝试逃逸）",
@@ -389,8 +393,9 @@
         btn_verify: "Run Live Rust AgentCell Verdict",
         res_h: "Live Kernel Verdict & SHA-256 Audit Proof",
         res_p: "Compare Unprotected Ambient MCP against real server-side <code>aos eval-live-trace</code> output.",
-        cmp_ambient: "Unprotected / Ambient MCP",
-        cmp_aos: "AOS Rust AgentCell Verdict",
+        cmp_ambient: "Before · Unprotected / Ambient MCP",
+        cmp_aos: "After · AOS Rust Boundary",
+        raw_json_sum: "Expand raw Rust verdict JSON & SHA-256 audit details",
         sb_h: "Zero-Authority OS Sandbox Escape Lab",
         sb_p: "Python snippets run inside the host's real <code>aos sandbox-run</code> with scrubbed env, kernel network block (Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>), and 64 KB bounded pipes.",
         sb_code_lbl: "Python Snippet (edit freely to probe sandbox isolation)",

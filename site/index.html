@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AOS — Agent-Native OS Boundary Layer</title>
-  <link rel="stylesheet" href="styles.css?v=editorial2" />
+  <link rel="stylesheet" href="styles.css?v=impact3" />
 </head>
 <body>
   <header class="nav">
@@ -15,11 +15,9 @@
       </a>
 
       <nav class="nav-links">
-        <a href="#architecture" data-i18n="nav_arch">架构设计</a>
-        <a href="#trace" data-i18n="nav_trace">边界追踪</a>
-        <a href="#evaluations" data-i18n="nav_eval">实测评估</a>
-        <a href="#limitations" data-i18n="nav_limits">能力边界</a>
-        <a href="#reproduce" data-i18n="nav_repro">复现与验真</a>
+        <a href="#impact" data-i18n="nav_impact">核心效果</a>
+        <a href="#benchmarks" data-i18n="nav_bench">实测对比</a>
+        <a href="#quickstart" data-i18n="nav_start">快速接入</a>
       </nav>
 
       <div class="nav-right">
@@ -32,205 +30,132 @@
   </header>
 
   <main>
-    <!-- Hero -->
+    <!-- Hero: Outcome-First Flagship Opener -->
     <section class="hero">
       <div class="container">
         <div class="meta-line">
-          <span data-i18n="meta_type">Research &amp; Systems Architecture</span>
+          <span data-i18n="meta_1">Zero-Dependency Rust</span>
           <span class="meta-sep">/</span>
-          <span id="meta-runtime">Zero-Dependency Rust TCB</span>
+          <span data-i18n="meta_2">Linux seccomp-bpf &amp; macOS Seatbelt</span>
           <span class="meta-sep">/</span>
           <span>Apache-2.0</span>
         </div>
 
-        <h1 data-i18n="hero_title">在操作系统边界为自主 Agent 实施最小权限隔离</h1>
+        <h1 data-i18n="hero_title">让自主 AI Agent 安全、高速地跑在生产环境</h1>
 
         <p class="hero-lead" data-i18n="hero_lead">
-          当大模型读取不可信的外部网页、邮件或 MCP 工具元数据时，基于提示词的安全约束并不构成可靠边界。AOS 是一个零外部依赖的纯 Rust 边界层，将推理规划保留在模型侧，而把能力衰减、污点外发门控、临时代码沙箱与跨进程数据面下沉至操作系统执行层。
+          不用替换现有大模型或业务代码。AOS 在操作系统边界接管最危险、最拖慢系统的四件事——<strong>防泄密外发、最小权限控制、30 ms 代码沙箱、以及本地共享内存通信</strong>。
         </p>
 
         <div class="hero-actions">
-          <a class="btn btn-primary" href="#evaluations" data-i18n="cta_eval">查看 2026 实测评估</a>
-          <a class="btn" href="#trace" data-i18n="cta_trace">交互式边界追踪</a>
-          <button class="btn" id="copy-repro-btn" data-i18n="cta_copy">复制复现命令</button>
+          <a class="btn btn-primary" href="#impact" data-i18n="cta_demo">看真实拦截效果</a>
+          <a class="btn" href="#benchmarks" data-i18n="cta_bench">2026 实测数据</a>
+          <button class="btn" id="copy-repro-btn" data-i18n="cta_copy">复制一键复现命令</button>
         </div>
 
-        <!-- 4 Understated Empirical Findings -->
-        <div class="findings-strip" id="findings-strip">
+        <!-- 3 Bold, Unmistakable Outcome Pillars -->
+        <div class="findings-strip" style="grid-template-columns: repeat(3, 1fr);">
           <div class="finding-item">
-            <div class="finding-label" data-i18n="f1_lbl">AAAI 2026 MCPTox &amp; ICLR 2026 MSB</div>
-            <div class="finding-value" id="f1-val">0.77% / 100%</div>
-            <div class="finding-note" id="f1-note">260 条 MCP 工具劫持 ASR 降至 0.77%；2,000 条 MSB 官方 NRP 达 100%</div>
+            <div class="finding-label" data-i18n="o1_lbl">防提示注入与机密外泄</div>
+            <div class="finding-value" id="o1-val">83.3% &rarr; 0%</div>
+            <div class="finding-note" id="o1-note">活体大模型加安全提示词仍 83.3% 中招，AOS 在 0.4 ms 内硬拦截；ICLR 2026 MSB 2,000 例达 100% NRP</div>
           </div>
           <div class="finding-item">
-            <div class="finding-label" data-i18n="f2_lbl">活体大模型 2026 BEC 对抗</div>
-            <div class="finding-value" id="f2-val">83.3% &rarr; 0.0%</div>
-            <div class="finding-note" id="f2-note">同一 GLM-5.3-Flash 强安全提示词仍 83.3% 中招，AOS 0.40 ms 阻断</div>
+            <div class="finding-label" data-i18n="o2_lbl">毫秒级零权限代码沙箱</div>
+            <div class="finding-value" id="o2-val">30 ms · 0/8 逃逸</div>
+            <div class="finding-note" id="o2-note">HumanEval + MBPP 591 题 100% 通过，裸 Python 8/8 逃逸探针在 AOS 下全部阻断</div>
           </div>
           <div class="finding-item">
-            <div class="finding-label" data-i18n="f3_lbl">Linux seccomp-bpf 沙箱</div>
-            <div class="finding-value" id="f3-val">30.9 ms</div>
-            <div class="finding-note" id="f3-note">SCNet 128 核 Linux 实测：HumanEval 164/164 全过，8/8 逃逸探针全阻断</div>
-          </div>
-          <div class="finding-item">
-            <div class="finding-label" data-i18n="f4_lbl">数据面与递归撤销（Linux X86）</div>
-            <div class="finding-value" id="f4-val">8.1&times; / 482 &micro;s</div>
-            <div class="finding-note" id="f4-note">8 MB 新鲜写入共享环较 HTTP 快 8.1&times;；10,000 权限委托树 0.48 ms 熔断</div>
+            <div class="finding-label" data-i18n="o3_lbl">多 Agent 通信提速与一键急刹</div>
+            <div class="finding-value" id="o3-val">8.1&times; &ndash; 915&times; · 0.5 ms</div>
+            <div class="finding-note" id="o3-note">Linux X86 实测 8 MB 写入快 8.1&times;、1&rarr;8 广播快 915&times;；10,000 条子权限 0.48 ms 全局切断</div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 01. Architecture -->
-    <section class="section section-warm" id="architecture">
+    <!-- 01. Before / After Interactive Impact -->
+    <section class="section section-warm" id="impact">
       <div class="container">
         <div class="section-header">
-          <div class="section-num" data-i18n="s1_num">01 · ARCHITECTURE</div>
-          <h2 data-i18n="s1_title">将非确定性推理与确定性权限解耦</h2>
+          <div class="section-num" data-i18n="s1_num">01 · BEFORE &amp; AFTER</div>
+          <h2 data-i18n="s1_title">接上 AOS 前后，系统行为有什么变化？</h2>
           <p class="section-lead" data-i18n="s1_lead">
-            传统软件遵循确定性函数契约，而自主 Agent 的调用行为受外部非结构化上下文驱动。AOS 不替换你的模型或编排代码，只在应用层与宿主机内核之间插入一层可独立审计的薄边界。
+            点击下面 3 个生产高频场景，直接看常规方案为什么会出事，以及 AOS 在操作系统边界给出的即时结果。
           </p>
         </div>
 
-        <div class="arch-grid">
-          <div class="panel-card">
-            <div class="panel-title" data-i18n="stack_title">三层职责划分</div>
-            <div class="panel-sub" data-i18n="stack_sub">模型保持极薄，所有不可绕过的物理约束收敛在纯 Rust TCB 中。</div>
-            <div class="stack-list" id="stack-list"></div>
-          </div>
-
-          <div class="code-block">
-            <div class="code-head">
-              <span data-i18n="code_title">最小接入方式（Python SDK &lt; 120 LOC）</span>
-              <span>sdks/python/aos_sdk.py</span>
-            </div>
-            <div class="code-body" id="code-snippet"></div>
-            <div class="code-foot" data-i18n="code_foot">
-              现有 DeepSeek / Claude / OpenAI / MCP 逻辑保持不变，仅将越权工具调用、外部发送与临时脚本执行交由 AOS 边界裁决。
-            </div>
-          </div>
-        </div>
-
-        <h3 class="subhead" data-i18n="cases_h">生产环境中的三类典型失效模式</h3>
-        <p class="subhead-desc" data-i18n="cases_p">切换场景查看传统框架在真实工作流中的具体失效机理，以及操作系统边界的对应处置方式。</p>
-
-        <div class="tab-bar" id="case-tabs"></div>
-        <div class="panel-card" id="case-detail"></div>
-      </div>
-    </section>
-
-    <!-- 02. Interactive Execution Trace -->
-    <section class="section" id="trace">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-num" data-i18n="s2_num">02 · BOUNDARY MECHANICS</div>
-          <h2 data-i18n="s2_title">交互式执行轨迹与审计链追踪</h2>
-          <p class="section-lead" data-i18n="s2_lead">
-            选择不同执行场景，观察请求如何经过能力表校验、上下文污点追踪与唯一出口网关，并写入防篡改的 SHA-256 链式审计日志。
-          </p>
-        </div>
-
-        <div class="tab-bar" id="trace-tabs"></div>
+        <div class="tab-bar" id="impact-tabs"></div>
 
         <div class="trace-stage">
-          <div class="trace-svg-wrap" id="trace-svg-wrap"></div>
-          <div class="trace-compare" id="trace-compare"></div>
-          <div class="audit-log" id="trace-audit"></div>
+          <div class="trace-svg-wrap" id="impact-svg"></div>
+          <div class="trace-compare" id="impact-compare"></div>
         </div>
       </div>
     </section>
 
-    <!-- 03. Empirical Evaluations -->
-    <section class="section section-warm" id="evaluations">
+    <!-- 02. Visual Benchmark Outcomes (Clean & Scannable — Details live in docs/benchmarks/) -->
+    <section class="section" id="benchmarks">
       <div class="container">
         <div class="section-header">
-          <div class="section-num" data-i18n="s3_num">03 · EMPIRICAL EVALUATIONS</div>
-          <h2 data-i18n="s3_title">公开基准实测与双平台真机数据</h2>
-          <p class="section-lead" data-i18n="s3_lead">
-            本节全部图表与表格均在页面加载时直接读取 <code>site/data/*.json</code>（由本机 Rust 套件、国家超算 SCNet 128 核 Linux 节点与官方评测脚本生成），同时保留良性损耗与残留风险的完整记录。
+          <div class="section-num" data-i18n="s2_num">02 · VERIFIED RESULTS</div>
+          <h2 data-i18n="s2_title">2026 权威基准实测效果一目了然</h2>
+          <p class="section-lead" data-i18n="s2_lead">
+            所有柱图直接读取仓库内实测 JSON（涵盖 AAAI 2026 MCPTox、ICLR 2026 MSB、活体大模型 BEC 与 SCNet 128 核 Linux 真机数据）。
           </p>
         </div>
-
-        <!-- 3A. 2026 Security Benchmarks -->
-        <h3 class="subhead" style="margin-top:0;" data-i18n="e_sec_h">A. 2026 顶会安全基准与活体大模型实测</h3>
-        <p class="subhead-desc" data-i18n="e_sec_p">覆盖 AAAI 2026 MCPTox（45 个真实 MCP Server）、ICLR 2026 MSB（2,000 用例）、ETH Zurich 原版 AgentDojo v1.2.2 及 2026 拟真财务 BEC 对抗。</p>
-
-        <div class="table-card" id="card-mcp2026"></div>
-        <div class="table-card" id="card-agentdojo-live"></div>
-        <div class="table-card" id="card-bec-live"></div>
-
-        <!-- 3B. Systems Performance & Dual-Platform Hardware -->
-        <h3 class="subhead" data-i18n="e_sys_h">B. 系统性能与 macOS / Linux 双平台实测</h3>
-        <p class="subhead-desc" data-i18n="e_sys_p">区分“新鲜全量写入（Fresh-Write）”与“预映射描述符交接（Zero-Copy）”两种口径，并在真实 128 核 Linux X86 节点上交叉验证无 root <code>seccomp-bpf</code> 沙箱。</p>
 
         <div class="charts-grid">
           <div class="table-card" style="margin-bottom:0;">
             <div class="table-card-head">
               <div>
-                <div class="table-card-title" data-i18n="ch_ipc_t">本机数据面延迟对比（P50，对数刻度，µs）</div>
-                <div class="table-card-sub" data-i18n="ch_ipc_s">HTTP+JSON vs Unix Socket vs AOS 新鲜写入 vs 零拷贝交接</div>
+                <div class="table-card-title" data-i18n="ch_sec_t">攻击成功率对比（ASR，越低越安全）</div>
+                <div class="table-card-sub" data-i18n="ch_sec_s">无防护 / 常规提示词防护 vs AOS 操作系统边界</div>
               </div>
             </div>
-            <div id="chart-ipc"></div>
+            <div id="chart-sec-bars"></div>
           </div>
 
           <div class="table-card" style="margin-bottom:0;">
             <div class="table-card-head">
               <div>
-                <div class="table-card-title" data-i18n="ch_rev_t">委托树递归撤销延迟（10 &rarr; 10,000 条权限）</div>
-                <div class="table-card-sub" data-i18n="ch_rev_s">单次 cap_revoke() 同步切断全部子权限与共享内存环</div>
+                <div class="table-card-title" data-i18n="ch_spd_t">系统性能与沙箱隔离效果（Linux X86 真机）</div>
+                <div class="table-card-sub" data-i18n="ch_spd_s">数据面吞吐加速、沙箱冷启动与万级权限熔断耗时</div>
               </div>
             </div>
-            <div id="chart-rev"></div>
+            <div id="chart-spd-bars"></div>
           </div>
         </div>
 
-        <div class="table-card" id="card-dual-os" style="margin-top:20px;"></div>
-
-        <!-- 3C. Extended Public Benchmarks & Deterministic Regression Suite -->
-        <h3 class="subhead" data-i18n="e_ext_h">C. 扩展公开集（3,686 用例）与确定性白盒回归</h3>
-        <p class="subhead-desc" data-i18n="e_ext_p">包含 HumanEval + MBPP 591 题沙箱通过率、8 项 OS 逃逸探针、UIUC InjecAgent（2,108）、ICLR 2025 ASB（420）与 AgentDojo 567 对消融。</p>
-
-        <div class="table-card" id="card-extended-pub"></div>
-
-        <details class="regression-box" id="regression-details">
-          <summary>
-            <span data-i18n="reg_sum">展开查看：24 场景白盒混淆代理人确定性回归表（16 项攻击 + 8 项良性对照）</span>
-            <span class="table-badge" id="merkle-badge">SHA-256 Verified</span>
-          </summary>
-          <div class="pill-filters" id="cat-filters"></div>
-          <div class="table-scroll" id="regression-table-wrap"></div>
-        </details>
+        <div class="table-card" id="summary-table-card" style="margin-top:20px;"></div>
       </div>
     </section>
 
-    <!-- 04. Limitations & Threat Model -->
-    <section class="section" id="limitations">
+    <!-- 03. 3-Line Adoption & Independent Verification -->
+    <section class="section section-warm" id="quickstart">
       <div class="container">
         <div class="section-header">
-          <div class="section-num" data-i18n="s4_num">04 · LIMITATIONS &amp; THREAT MODEL</div>
-          <h2 data-i18n="s4_title">诚实的能力边界与非目标</h2>
-          <p class="section-lead" data-i18n="s4_lead">
-            任何安全边界都有明确的适用范围。我们将实测中暴露的理论折中与当前未解决的问题单独列明，避免夸大系统能力。
+          <div class="section-num" data-i18n="s3_num">03 · ADOPT &amp; VERIFY</div>
+          <h2 data-i18n="s3_title">几行代码接入，三秒本机或在线独立验真</h2>
+          <p class="section-lead" data-i18n="s3_lead">
+            不绑定任何模型或 Agent 框架，零外部 Rust 依赖；提供本机一键复现、Hugging Face Space 在线验真台与公开 GitHub Actions Linux CI。
           </p>
         </div>
 
-        <div class="limits-grid" id="limits-grid"></div>
-      </div>
-    </section>
+        <div class="arch-grid" style="margin-bottom:24px;">
+          <div class="code-block">
+            <div class="code-head">
+              <span data-i18n="code_t">Python 最小接入（保留你现有的 LLM 代码）</span>
+              <span>sdks/python/aos_sdk.py</span>
+            </div>
+            <div class="code-body" id="code-snippet"></div>
+            <div class="code-foot" data-i18n="code_f">
+              只需把临时脚本执行、外部发送与敏感工具调用交给 AOS 边界层；模型推理与编排完全不变。
+            </div>
+          </div>
 
-    <!-- 05. Reproducibility & Third-Party Verification -->
-    <section class="section section-warm" id="reproduce">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-num" data-i18n="s5_num">05 · REPRODUCIBILITY &amp; VERIFICATION</div>
-          <h2 data-i18n="s5_title">第三方独立验证与本机复现</h2>
-          <p class="section-lead" data-i18n="s5_lead">
-            整个 Rust 核心零外部 crate 依赖，支持本机 3 秒编译复现、Hugging Face Space 公开交互实测，以及由公开 GitHub Actions Runner 自动执行的不可篡改验证流水线。
-          </p>
+          <div class="repro-grid" style="grid-template-columns:1fr; gap:14px;" id="verify-list"></div>
         </div>
-
-        <div class="repro-grid" id="repro-grid"></div>
       </div>
     </section>
   </main>
@@ -239,14 +164,11 @@
     <div class="container footer-inner">
       <span data-i18n="footer_left">AOS (Agent-Native OS) · Zero-Dependency Rust TCB · Apache-2.0</span>
       <div class="footer-links">
-        <a href="data/mcp_2026.json">mcp_2026.json</a>
-        <a href="data/official_agentdojo.json">official_agentdojo.json</a>
-        <a href="data/linux_x86.json">linux_x86.json</a>
-        <a href="data/benchmarks.json">benchmarks.json</a>
+        <a href="https://github.com" data-i18n="foot_docs" onclick="return false;" style="pointer-events:none; color:var(--ink-muted);">完整评测细节与能力边界见仓库 docs/benchmarks/</a>
       </div>
     </div>
   </footer>
 
-  <script src="app.js?v=editorial2"></script>
+  <script src="app.js?v=impact3"></script>
 </body>
 </html>
