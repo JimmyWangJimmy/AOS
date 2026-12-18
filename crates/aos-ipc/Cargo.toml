@@ -1,0 +1,9 @@
+[package]
+name = "aos-ipc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "POSIX mmap lock-free SPSC shared-memory ring and zero-copy SharedRegion for AOS"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }

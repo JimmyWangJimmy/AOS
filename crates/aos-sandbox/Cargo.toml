@@ -1,0 +1,9 @@
+[package]
+name = "aos-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Two-tier Ephemeral Tool Forge: deterministic gas-metered Micro-VM + OS-enforced disposable sandbox"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }

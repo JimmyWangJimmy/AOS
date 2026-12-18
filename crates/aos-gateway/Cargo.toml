@@ -1,0 +1,10 @@
+[package]
+name = "aos-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified CapChannel trait, Cell-to-Cell authenticated Gateway overlay, ProxyCap, and fault injection"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }
+aos-kernel = { path = "../aos-kernel" }

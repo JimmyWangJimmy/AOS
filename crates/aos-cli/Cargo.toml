@@ -1,0 +1,16 @@
+[package]
+name = "aos-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AOS CLI: run verifiable comparative benchmarks, interactive security demos, and audit verification"
+
+[[bin]]
+name = "aos"
+path = "src/main.rs"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }
+aos-kernel = { path = "../aos-kernel" }
+aos-sandbox = { path = "../aos-sandbox" }
+aos-bench = { path = "../aos-bench" }

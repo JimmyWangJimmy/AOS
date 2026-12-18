@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+*.swp
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+/benchmarks/results/*.tmp
+/tmp/

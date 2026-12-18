@@ -1,0 +1,13 @@
+[package]
+name = "aos-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Reproducible head-to-head comparative benchmarks and security verification suite for AOS"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }
+aos-ipc = { path = "../aos-ipc" }
+aos-kernel = { path = "../aos-kernel" }
+aos-sandbox = { path = "../aos-sandbox" }
+aos-gateway = { path = "../aos-gateway" }

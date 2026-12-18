@@ -1,0 +1,10 @@
+[package]
+name = "aos-kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "AOS Cell Kernel: CapTable, recursive revocation, taint-aware IFC policy, and SHA-256 hash-chained audit log"
+
+[dependencies]
+aos-proto = { path = "../aos-proto" }
+aos-ipc = { path = "../aos-ipc" }

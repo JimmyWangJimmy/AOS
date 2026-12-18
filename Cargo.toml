@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aos-proto",
+    "crates/aos-ipc",
+    "crates/aos-kernel",
+    "crates/aos-sandbox",
+    "crates/aos-gateway",
+    "crates/aos-bench",
+    "crates/aos-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+authors = ["AOS Contributors"]
+repository = "https://github.com/aos-project/aos"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

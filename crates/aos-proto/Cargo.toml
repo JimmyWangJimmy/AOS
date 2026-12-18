@@ -1,0 +1,8 @@
+[package]
+name = "aos-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Zero-dependency core primitives, exact 96-byte wire envelope, SHA-256/HMAC-SHA256, and Merkle proofs for AOS"
+
+[dependencies]
