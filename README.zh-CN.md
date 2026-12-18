@@ -1,12 +1,26 @@
-# AOS · AI Agent 的安全内核
+# AOS · 控制 AI 能访问的内容
 
-**让 Agent 足够强大，让权限始终可控。** 宿主决定允许向谁发送报告，并标记敏感读取。Agent 提出发送请求后，AOS 在工具执行前用 Rust 检查权限。
+**你在开发 Agent，还是在自己的电脑上使用 AI 工具？**
+
+| 产品 | 适用场景 | 当前能力 |
+| --- | --- | --- |
+| [AOS Agent](agent/) | 你控制工具的执行路径 | Rust 在调用前检查授权，限制外发或按 ID 提供经审阅的文本 |
+| [AOS Guard](guard/README.zh-CN.md) | 你想限制 Mac 上的命令行程序 | 本机进程观察、只读启动、默认断网、可选单个本机端口、会话停止 |
+
+**Guard 只对经它新启动的命令执行限制。** 独立的系统扩展试验版已编译，尚未签发和启用。普通安装无法自动防止其他应用在后台上传。请阅读[信任边界](SECURITY.md)。
+
+在 macOS 上从源码运行桌面控制台：
+
+```bash
+./scripts/build_guard.sh
+open "dist/AOS Guard.app"
+```
 
 [English](README.md) · [30 秒演示](https://jimmywangjimmy.github.io/AOS/?lang=zh#demo) · [接入示例](examples/) · [评测说明](docs/benchmarks/) · [CI](https://github.com/JimmyWangJimmy/AOS/actions)
 
 [![同一条模拟请求，未受控的发件箱写入一条记录，接入 AOS 后保持为空。点击观看演示。](site/media/poster.jpg)](https://jimmywangjimmy.github.io/AOS/?lang=zh#demo)
 
-## 在本地运行
+## AOS Agent · 在本地运行
 
 研究预览版支持 macOS 和 Linux。请在仓库根目录使用 Rust 稳定版和 Python 3.12。核心演示没有第三方 Rust 依赖，无需模型密钥或邮箱账户。
 
@@ -35,7 +49,7 @@ with SendGuard("reports@example.test", lambda to, body: outbox.append((to, body)
     assert len(outbox) == 1
 ```
 
-[LangGraph](examples/langgraph_demo.py) · [OpenAI Agents SDK](examples/agents_demo.py) · [MCP 标准输入输出](examples/mcp_demo.py) · [安装步骤与信任边界](examples/README.md)
+[Claude Agent SDK](examples/claude_demo.py) · [LangGraph](examples/langgraph_demo.py) · [OpenAI Agents SDK](examples/agents_demo.py) · [MCP 标准输入输出](examples/mcp_demo.py) · [安装步骤与信任边界](examples/README.md)
 
 宿主必须接管所有发送路径。当前版本精确匹配收件人并检查工作流标记，无法自动理解正文、金额和用户意图，也无法接管其他工具。每次授权最多持续五分钟，允许成功调用 32 次。
 

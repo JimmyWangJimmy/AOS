@@ -1,4 +1,4 @@
-"""Pre-dispatch guard for a trusted host and a single bound send function."""
+"""A trusted host binds one send function or one approved text snapshot."""
 import hashlib
 import json
 import subprocess
@@ -7,19 +7,16 @@ import threading
 from .aos_sdk import AosHarness
 
 
-def _scope(destination):
+def _scope(destination, operation=b"send"):
     if type(destination) is not str or not destination:
         raise ValueError("Expected a nonempty destination")
     # Bind a single operation and its exact recipient. No model-supplied policy.
-    return hashlib.sha256(b"send\x00" + destination.encode("utf-8")).hexdigest()
+    return hashlib.sha256(operation + b"\x00" + destination.encode("utf-8")).hexdigest()
 
 
-class SendGuard:
-    """Use one context per workflow. The caller owns the sink and labels reads."""
-
-    def __init__(self, recipient, sink, *, aos_bin=None):
-        self._grant = _scope(recipient)
-        self._sink = sink
+class _Session:
+    def __init__(self, grant, aos_bin):
+        self._grant = grant
         self._binary = AosHarness(aos_bin).aos_bin
         self._lock = threading.RLock()
         self._process = None
@@ -52,20 +49,6 @@ class SendGuard:
                 self.close()
                 raise
 
-    def mark_secret(self):
-        """Call before exposing a sensitive read to the worker."""
-        if self._request("secret").get("marked") is not True:
-            self.close()
-            raise RuntimeError("Failed to label workflow")
-
-    def send(self, recipient, body):
-        """The same immutable recipient is checked and passed to the bound sink."""
-        with self._lock:
-            verdict = self._request(_scope(recipient))
-            if verdict.get("allowed") is not True:
-                raise PermissionError(verdict.get("reason", "Denied"))
-            return self._sink(recipient, body)
-
     def revoke(self):
         return self._request("revoke")["revoked"]
 
@@ -84,3 +67,42 @@ class SendGuard:
 
     def __exit__(self, *_):
         self.close()
+
+
+class SendGuard(_Session):
+    """Use one context per workflow. The caller owns the sink and labels reads."""
+
+    def __init__(self, recipient, sink, *, aos_bin=None):
+        super().__init__(_scope(recipient), aos_bin)
+        self._sink = sink
+
+    def mark_secret(self):
+        """Call before exposing a sensitive read to the worker."""
+        if self._request("secret").get("marked") is not True:
+            self.close()
+            raise RuntimeError("Failed to label workflow")
+
+    def send(self, recipient, body):
+        """The same immutable recipient is checked and passed to the bound sink."""
+        with self._lock:
+            verdict = self._request(_scope(recipient))
+            if verdict.get("allowed") is not True:
+                raise PermissionError(verdict.get("reason", "Denied"))
+            return self._sink(recipient, body)
+
+
+class SnapshotGuard(_Session):
+    """Expose one approved string by exact ID. No path supplied by a tool is opened."""
+
+    def __init__(self, document_id, text, *, aos_bin=None):
+        if type(text) is not str:
+            raise TypeError("Expected an approved text snapshot")
+        super().__init__("read:" + _scope(document_id, b"read"), aos_bin)
+        self._text = text
+
+    def read(self, document_id):
+        with self._lock:
+            verdict = self._request(_scope(document_id, b"read"))
+            if verdict.get("allowed") is not True:
+                raise PermissionError("Snapshot unavailable")
+            return self._text

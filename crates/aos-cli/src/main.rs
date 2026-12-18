@@ -21,6 +21,7 @@ fn main() {
     }
 
     match args[1].as_str() {
+        "run" | "doctor" | "inventory" => std::process::exit(aos_guard::dispatch(&args[1..])),
         "bench" => handle_bench(&args[2..]),
         "demo" => handle_demo(),
         "guard" => guard::serve(),
@@ -36,6 +37,9 @@ fn print_usage() {
     println!("AOS — Security kernel for AI agents (research preview)");
     println!();
     println!("USAGE:");
+    println!("  aos run EXE --workspace DIR [--local-port N] -- [ARGS]  Start restricted macOS CLI");
+    println!("  aos doctor                          Verify macOS Guard with synthetic fixtures");
+    println!("  aos inventory                       List matching macOS processes (observation only)");
     println!("  aos bench all [--out <path.json>]   Run all 4 comparative benchmark suites");
     println!("  aos bench security                  Run 24-scenario Confused Deputy security eval");
     println!("  aos bench ipc                       Run Zero-Copy SharedRing vs UDS vs HTTP+JSON");

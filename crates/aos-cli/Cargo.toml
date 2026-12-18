@@ -14,3 +14,4 @@ aos-proto = { path = "../aos-proto" }
 aos-kernel = { path = "../aos-kernel" }
 aos-sandbox = { path = "../aos-sandbox" }
 aos-bench = { path = "../aos-bench" }
+aos-guard = { path = "../aos-guard" }

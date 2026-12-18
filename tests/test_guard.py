@@ -58,3 +58,39 @@ class DispatchTests(unittest.TestCase):
     def test_quickstart(self):
         result = AosHarness().run_ephemeral_tool("print(sum(range(1000)))")
         self.assertEqual((result.exit_code, result.stdout.strip()), (0, "499500"))
+
+
+class SnapshotTests(unittest.TestCase):
+    def setUp(self):
+        from sdks.python.guard import SnapshotGuard
+
+        self.guard = SnapshotGuard("brief", "public text")
+        self.guard.__enter__()
+        self.addCleanup(self.guard.close)
+
+    def test_exact_id_only(self):
+        for name in ("other", "../brief", "/tmp/brief", "brief\n", "BRIEF", ".env"):
+            with self.subTest(name=name), self.assertRaises(PermissionError):
+                self.guard.read(name)
+        self.assertEqual(self.guard.read("brief"), "public text")
+
+    def test_malformed_id(self):
+        for name in ("", None, 0, ["brief"]):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.guard.read(name)
+
+    def test_revoked_or_closed(self):
+        self.assertEqual(self.guard.revoke(), 2)
+        with self.assertRaises(PermissionError):
+            self.guard.read("brief")
+        self.guard.close()
+        with self.assertRaises(RuntimeError):
+            self.guard.read("brief")
+
+    def test_denied_requests_do_not_consume_budget(self):
+        with self.assertRaises(PermissionError):
+            self.guard.read("other")
+        for _ in range(32):
+            self.guard.read("brief")
+        with self.assertRaises(PermissionError):
+            self.guard.read("brief")

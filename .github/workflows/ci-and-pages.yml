@@ -13,6 +13,32 @@ permissions:
   id-token: write
 
 jobs:
+  mac-guard:
+    name: macOS Guard • local boundaries, desktop app and extension compilation
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and exercise local app on synthetic data
+        run: |
+          ./scripts/build_guard.sh
+          python3 guard/tests/sessions.py -v
+          ./scripts/build_pilot.sh
+      - name: Exercise the SDK-bundled Claude CLI against a loopback fixture
+        run: |
+          python3 -m pip install -r examples/claude-requirements.txt
+          export AOS_CLAUDE_BIN="$(python3 -c 'import pathlib,claude_agent_sdk; print(pathlib.Path(claude_agent_sdk.__file__).parent / "_bundled/claude")')"
+          python3 guard/tests/local_claude.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aos-guard-local-preview
+          path: dist/AOS-Guard-macOS-*.zip*
   linux-verify-and-bench:
     name: Public Linux X86_64 Verify, Live Docker & 2026 MCP Audit
     runs-on: ubuntu-latest
@@ -35,7 +61,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test live pre-dispatch guard and three offline framework examples
+      - name: Test pre-dispatch checks and four offline frameworks
         run: |
           python -m unittest discover -s tests
           python -m examples.dispatch
@@ -43,6 +69,10 @@ jobs:
           python -m examples.langgraph_demo
           python -m examples.agents_demo
           python -m examples.mcp_demo
+          python -m pip install -r examples/claude-requirements.txt
+          python -m examples.claude_demo
+          # Unsupported hosts must never run a child unrestricted.
+          if ./target/release/aos run /bin/true --workspace "$PWD"; then exit 1; else test "$?" = 2; fi
 
       - name: Replay labeled AAAI 2026 MCPTox (485) & ICLR 2026 MSB (2,000) via Rust AgentCell
         run: |
@@ -152,7 +182,7 @@ jobs:
   deploy-pages:
     name: Deploy Project Page to GitHub Pages
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: linux-verify-and-bench
+    needs: [mac-guard, linux-verify-and-bench]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
