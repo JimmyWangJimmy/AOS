@@ -4,7 +4,7 @@
 
 不替换你现有的大模型（DeepSeek / Claude / OpenAI）与业务代码。AOS 以零外部依赖的纯 Rust 边界层，把安全与性能下沉到操作系统层。
 
-[English README](README.md) · [交互式项目主页](site/index.html) · [Hugging Face 公开验真台](hf_space/README.md) · [完整评测与能力边界](docs/benchmarks/README.md)
+[English README](README.md) · [在线项目主页](https://jimmywangjimmy.github.io/AOS/) · [公开 CI 成绩单](https://github.com/JimmyWangJimmy/AOS/actions) · [Hugging Face 公开验真台](hf_space/README.md) · [完整评测与能力边界](docs/benchmarks/README.md)
 
 ---
 

@@ -4,7 +4,7 @@
 
 Keep your existing LLMs (DeepSeek, Claude, OpenAI) and agent code untouched. AOS adds a zero-dependency Rust boundary layer between your agent and the host kernel.
 
-[中文说明](README.zh-CN.md) · [Interactive Project Page](site/index.html) · [Live Hugging Face Space](hf_space/README.md) · [Full Benchmarks & Threat Model](docs/benchmarks/README.md)
+[中文说明](README.zh-CN.md) · [Live Project Page](https://jimmywangjimmy.github.io/AOS/) · [Public CI Scorecard](https://github.com/JimmyWangJimmy/AOS/actions) · [Live Hugging Face Space](hf_space/README.md) · [Full Benchmarks & Threat Model](docs/benchmarks/README.md)
 
 ---
 
