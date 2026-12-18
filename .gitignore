@@ -9,4 +9,5 @@ __pycache__/
 /benchmarks/datasets/
 .env
 .env.local
+.venv/
 /tmp/

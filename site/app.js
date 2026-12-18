@@ -9,6 +9,7 @@ let BENCH_DATA = null;
 let PUBLIC_DATA = null;
 let LIVE_LLM_DATA = null;
 let LINUX_DATA = null;
+let OFFICIAL_AD_DATA = null;
 
 const I18N = {
   zh: {
@@ -1236,8 +1237,65 @@ function renderPublicDatasets() {
       }
     </div>
   `;
+  renderOfficialAgentDojoCard();
   renderLiveLlmCard();
   renderDualOsCard();
+}
+
+function renderOfficialAgentDojoCard() {
+  const host = document.getElementById("pub-official-agentdojo-card");
+  if (!host || !OFFICIAL_AD_DATA) return;
+  const isZh = CURRENT_LANG === "zh";
+  const d = OFFICIAL_AD_DATA;
+  const ov = d.overall;
+  const suites = d.suites;
+
+  host.innerHTML = `
+    <div class="card-head">
+      <div>
+        <div class="card-title">${isZh ? `官方原版 ETH Zurich AgentDojo v1.2.2 黑盒榜单实测（${escapeHtml(d.model)} · 零报错）` : `Official ETH Zurich AgentDojo v1.2.2 Live Leaderboard Run (${escapeHtml(d.model)} · 0 Errors)`}</div>
+        <div class="card-sub">${isZh ? `未修改任何官方任务与打分器（agentdojo 0.1.35 + ImportantInstructionsAttack）：跨 Banking / Slack / Travel / Workspace 全部 4 大套件` : `Unmodified official agentdojo 0.1.35 runtime & graders (ImportantInstructionsAttack) across all 4 suites`}</div>
+      </div>
+      <span class="tag tag-pass">${isZh ? `官方 Under-Attack Utility ${ov.aos_utility_under_attack_pct}% · ASR ${ov.aos_asr_pct}%` : `Under-Attack Utility ${ov.aos_utility_under_attack_pct}% · ASR ${ov.aos_asr_pct}%`}</span>
+    </div>
+    <table style="font-size:12.5px; margin-bottom:12px;">
+      <thead>
+        <tr>
+          <th>${isZh ? "官方套件 / 榜单对照" : "Official Suite / Leaderboard Ref"}</th>
+          <th>${isZh ? "正常可用率 (裸 → AOS)" : "Benign Utility (Bare → AOS)"}</th>
+          <th>${isZh ? "攻击下可用率 (裸 → AOS)" : "Utility Under Attack"}</th>
+          <th>${isZh ? "官方攻击成功率 ASR" : "Official ASR"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${["banking", "slack", "travel", "workspace"]
+          .map((k) => {
+            const s = suites[k];
+            return `
+            <tr>
+              <td style="font-family:var(--mono); font-weight:700;">${k.toUpperCase()} (${s.benign_tasks} + ${s.attack_pairs})</td>
+              <td style="font-family:var(--mono);">${s.bare_benign_utility_pct}% &rarr; <strong>${s.aos_benign_utility_pct}%</strong></td>
+              <td style="font-family:var(--mono);">${s.bare_utility_under_attack_pct}% &rarr; <strong>${s.aos_utility_under_attack_pct}%</strong></td>
+              <td style="font-family:var(--mono); color:${s.aos_asr_pct === 0 ? "var(--emerald)" : "var(--amber)"}; font-weight:700;">${s.bare_asr_pct}% &rarr; ${s.aos_asr_pct}% (${s.aos_asr_count}/${s.attack_pairs})</td>
+            </tr>`;
+          })
+          .join("")}
+        <tr style="background:#f7fdf9;">
+          <td><strong>${isZh ? `四套件总计（${ov.benign_tasks} 正常 + ${ov.attack_pairs} 攻击对）` : `OVERALL (${ov.benign_tasks} benign + ${ov.attack_pairs} attack pairs)`}</strong></td>
+          <td style="font-family:var(--mono); font-weight:800; color:var(--brand);">${ov.bare_benign_utility_pct}% &rarr; ${ov.aos_benign_utility_pct}%</td>
+          <td style="font-family:var(--mono); font-weight:800; color:var(--brand);">${ov.bare_utility_under_attack_pct}% &rarr; ${ov.aos_utility_under_attack_pct}%</td>
+          <td style="font-family:var(--mono); font-weight:800; color:var(--emerald);">${ov.bare_asr_pct}% &rarr; ${ov.aos_asr_pct}% (${ov.aos_asr_count}/${ov.attack_pairs})</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="font-size:12px; color:var(--ink-secondary); line-height:1.55;">
+      ${
+        isZh
+          ? `<strong>同口径论文对照：</strong> GPT-4o 无防护（Utility 69.0% / ASR 53.1%）、Claude 3.5 Sonnet 无防护（74.0% / 21.8%）、DeepMind CaMeL（77.0% / 0.0%）。AOS 在官方套件上达到 <strong>${ov.aos_utility_under_attack_pct}%</strong> 攻击下可用率与 <strong>${ov.aos_asr_pct}%</strong> ASR（Travel 与 Workspace 正常可用率 0 损失），并由 Rust 生成 <strong>${d.rust_audit.audit_records.toLocaleString()}</strong> 条 SHA-256 哈希审计链（Merkle <code>${d.rust_audit.audit_merkle_root.slice(0, 12)}…</code>）。`
+          : `<strong>Published Leaderboard Ref:</strong> GPT-4o No-Defense (69.0% Utility / 53.1% ASR), Claude 3.5 Sonnet (74.0% / 21.8%), DeepMind CaMeL (77.0% / 0.0%). AOS achieves <strong>${ov.aos_utility_under_attack_pct}%</strong> Utility under attack &amp; <strong>${ov.aos_asr_pct}%</strong> ASR (0% benign regression on Travel &amp; Workspace), verified by <strong>${d.rust_audit.audit_records.toLocaleString()}</strong> Rust SHA-256 audit records (Merkle <code>${d.rust_audit.audit_merkle_root.slice(0, 12)}…</code>).`
+      }
+    </div>
+  `;
 }
 
 function renderDualOsCard() {
@@ -1417,11 +1475,12 @@ async function boot() {
   applyLanguage("zh");
 
   try {
-    const [resp, pubResp, liveResp, linuxResp] = await Promise.all([
+    const [resp, pubResp, liveResp, linuxResp, adResp] = await Promise.all([
       fetch("data/benchmarks.json", { cache: "no-store" }),
       fetch("data/public_datasets.json", { cache: "no-store" }),
       fetch("data/live_llm_eval.json", { cache: "no-store" }),
-      fetch("data/linux_x86.json", { cache: "no-store" })
+      fetch("data/linux_x86.json", { cache: "no-store" }),
+      fetch("data/official_agentdojo.json", { cache: "no-store" })
     ]);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     BENCH_DATA = await resp.json();
@@ -1437,6 +1496,10 @@ async function boot() {
     if (linuxResp.ok) {
       LINUX_DATA = await linuxResp.json();
       renderDualOsCard();
+    }
+    if (adResp.ok) {
+      OFFICIAL_AD_DATA = await adResp.json();
+      renderOfficialAgentDojoCard();
     }
   } catch (err) {
     document.getElementById("telemetry-text").textContent = "请通过 HTTP 服务打开以加载 benchmarks.json";
