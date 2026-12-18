@@ -1636,6 +1636,16 @@ pub fn run_all() -> FullBenchmarkReport {
     let os_info = cmd_stdout("uname", &["-srm"]);
     let cpu_info = if cfg!(target_os = "macos") {
         cmd_stdout("sysctl", &["-n", "machdep.cpu.brand_string"])
+    } else if cfg!(target_os = "linux") {
+        std::fs::read_to_string("/proc/cpuinfo")
+            .ok()
+            .and_then(|txt| {
+                txt.lines()
+                    .find(|l| l.starts_with("model name"))
+                    .and_then(|l| l.split(':').nth(1))
+                    .map(|s| s.trim().to_string())
+            })
+            .unwrap_or_else(|| cmd_stdout("uname", &["-m"]))
     } else {
         cmd_stdout("uname", &["-p"])
     };

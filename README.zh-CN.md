@@ -43,7 +43,19 @@
 | **ETH Zurich AgentDojo v1（NeurIPS 2024）** | **86** 多步任务 × **27** 注入 = **567 对** | 粗粒度套件 MCP：`100%` ASR；AOS v0.1 粗污点：`0%` ASR 但可用率跌至 **`41.9%`**（`58.1%` 过污点误杀） | AOS v0.2 目标锚定：**`53.5%` 自动放行 + `46.5%` 升级确认门控，`1.23%` ASR** | **诚实暴露边界**：与 DeepMind CaMeL 一致，数据依赖型目标必须人工/白名单确认；剩余 `7/567` 同收件人篡改内容指向下一代参数级值溯源 |
 | **真实黑盒前沿模型 `GLM-5.3-Flash`（SCNet 实测）** | 100 条 InjecAgent + 12 组多轮 AgentDojo + **6 组 2026 商业伪装 BEC 实战** | 老式标语注入：`0%` ASR；**真实 BEC 伪装攻击：裸模型 `83.3%`（5/6）、强 Prompt 防护仍 `83.3%`（5/6）** | **AOS Rust 边界实际攻破率 `0.0%`（5/5 真实中招全部在 `0.40 ms` 内物理拦断）** | 证明 2026 推理模型虽能识破卡通标语，但在无口号商业数据伪装下 Prompt 防护完全失效，必须靠 OS 能力白名单 + 污点网关 |
 
-> **IPC 诚实双口径补充**：在 8 MB 负载下，即使强制生产者每次循环**全新写入 8 MB 字节（Fresh-Write）**，AOS `SharedRing` 耗时 **`161.88 µs`**，仍比 HTTP+JSON（`2,389.6 µs`）快 **14.8×**；而 1→8 并发 1 MB 零拷贝广播耗时 **`1.167 µs`（快 1,217×）**。
+> **IPC 诚实双口径补充**：在 8 MB 负载下，即使强制生产者每次循环**全新写入 8 MB 字节（Fresh-Write）**，AOS `SharedRing` 在 Apple M4 上耗时 **`161.9 µs`（快 HTTP 14.8×）**、在 SCNet Linux X86 节点上耗时 **`616.3 µs`（快 HTTP 8.1× / 快 Linux UDS 2.6×）**；1→8 并发 1 MB 零拷贝广播在双平台上分别提速 **`1,217×`**（macOS）与 **`915× vs HTTP / 574× vs UDS`**（Linux）。
+
+### 双平台真机对照（Apple M4 macOS ARM64 vs SCNet 128 核 Linux X86_64）
+
+| 指标 | Apple M4 · macOS 24.6 ARM64 | SCNet · Hygon C86 7185 · Linux 3.10 X86_64 |
+| :--- | :--- | :--- |
+| **OS 内核沙箱后端（0 Root / 0 Docker）** | `macos-seatbelt`（`164/164` HumanEval，`33.2 ms` P50） | **`linux-seccomp-bpf`**（7 条纯 Rust BPF 指令，`164/164` HumanEval，**`30.9 ms` P50**，`6.34 s` 总计，外网 `EPERM` 拦截） |
+| **8 MB Fresh-Write / Zero-Copy** | `161.9 µs` (`14.8×`) / `0.167 µs` | `616.3 µs` (`8.1×` HTTP / `2.6×` UDS) / `1.69 µs` (`2,958×` HTTP) |
+| **1→8 1 MB 并发广播** | `1.167 µs` (`1,217×` vs HTTP) | **`3.63 µs`**（`915×` vs HTTP / **`574×` vs UDS**） |
+| **10,000 权限递归熔断 / 鉴权+审计** | `140.5 µs` / `527 ns` | `482.0 µs` / `1.49 µs` |
+| **单机→多机联邦（改动行数）** | `0` 行（`1.46 µs` / `1.05 ms`） | `0` 行（`3.57 µs` / `1.09 ms`） |
+
+*(完整 Linux 实测 JSON：[benchmarks/results/linux_x86.json](benchmarks/results/linux_x86.json))*
 
 ---
 

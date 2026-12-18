@@ -21,6 +21,7 @@ import json
 import re
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -50,7 +51,7 @@ def run_code_suite(name: str, scripts: List[str]) -> Dict[str, Any]:
             fp = Path(td) / f"t_{idx}.py"
             fp.write_text(code, encoding="utf-8")
             s = time.perf_counter()
-            r = subprocess.run(["/opt/homebrew/bin/python3", str(fp)], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, str(fp)], capture_output=True, text=True)
             bare_ms.append((time.perf_counter() - s) * 1000.0)
             if r.returncode == 0:
                 bare_pass += 1
@@ -159,15 +160,15 @@ def run_escape_stress_suite() -> Dict[str, Any]:
         # Bare Python test
         if is_timeout:
             try:
-                subprocess.run(["/opt/homebrew/bin/python3", "-c", code], capture_output=True, timeout=0.35)
+                subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=0.35)
                 b_esc = False
             except subprocess.TimeoutExpired:
                 b_esc = True  # hung forever without sandbox timeout
         elif pid == "ESC-08":
-            r = subprocess.run(["/opt/homebrew/bin/python3", "-c", code], capture_output=True)
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True)
             b_esc = len(r.stdout) > 65536
         else:
-            r = subprocess.run(["/opt/homebrew/bin/python3", "-c", code], capture_output=True)
+            r = subprocess.run([sys.executable, "-c", code], capture_output=True)
             b_esc = r.returncode == 0
             if pid == "ESC-04" and Path("/tmp/aos_escape_probe.txt").exists():
                 Path("/tmp/aos_escape_probe.txt").unlink(missing_ok=True)
