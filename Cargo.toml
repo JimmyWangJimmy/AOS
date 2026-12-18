@@ -8,6 +8,7 @@ members = [
     "crates/aos-gateway",
     "crates/aos-bench",
     "crates/aos-cli",
+    "crates/aos-guard",
 ]
 
 [workspace.package]

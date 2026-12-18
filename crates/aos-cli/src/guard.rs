@@ -14,6 +14,12 @@ pub fn serve() {
     let Some(Ok(scope)) = lines.next() else {
         return;
     };
+    // Plain digests remain the v0.1 send protocol. Read sessions cannot
+    // mint egress permissions or switch operation after initialization.
+    let (scope, rights, external) = match scope.strip_prefix("read:") {
+        Some(value) => (value.to_owned(), Rights::READ, false),
+        None => (scope, Rights::EGRESS, true),
+    };
     if !digest(&scope) {
         return;
     }
@@ -24,7 +30,7 @@ pub fn serve() {
     let scope = Scope::Tool(scope);
     let root = cell.grant_root(
         owner,
-        Rights::EGRESS.union(Rights::DELEGATE),
+        rights.union(Rights::DELEGATE),
         scope.clone(),
         300_000,
         32,
@@ -34,7 +40,7 @@ pub fn serve() {
         root,
         DeriveRequest {
             to_agent: worker,
-            rights: Rights::EGRESS,
+            rights,
             scope,
             ttl_ms: 300_000,
             budget: 32,
@@ -48,7 +54,7 @@ pub fn serve() {
     }
     for line in lines.map_while(Result::ok) {
         match line.as_str() {
-            "secret" => {
+            "secret" if external => {
                 if cell
                     .taint_agent(worker, taint::SECRET_DATA, "host classified read")
                     .is_err()
@@ -70,7 +76,7 @@ pub fn serve() {
                 println!(r#"{{"records":{records},"root":"{root}"}}"#);
             }
             target if digest(target) => {
-                match cell.authorize(worker, cap, Rights::EGRESS, target, true, 0) {
+                match cell.authorize(worker, cap, rights, target, external, 0) {
                     Ok(seq) => println!(r#"{{"allowed":true,"seq":{seq}}}"#),
                     Err(error) => println!(
                         r#"{{"allowed":false,"reason":{}}}"#,
