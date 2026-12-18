@@ -1,98 +1,137 @@
 # AOS — 面向 AI Agent 的操作系统边界层
 
-> **[English README](README.md) | 中文说明**
+**面向自主 AI Agent 的零依赖纯 Rust 安全边界、OS 级沙箱与零拷贝通信底座。**
 
-**一句话讲清楚 AOS 是干什么的：**
-今天的 AI Agent 就像把你家保险箱钥匙、公司邮箱和转账权限全塞给一个容易被骗的实习生，只靠写一句“别听陌生人的话（Prompt）”来祈祷安全。**AOS 不指望大模型永远不上当，而是用极小的纯 Rust 底座，把权限锁、防泄密污点网关、一次性代码沙箱和共享内存高速通道直接做到操作系统边界。**
+[![Zero-Dep Rust TCB](https://img.shields.io/badge/Rust_TCB-0_外部依赖-0f172a?logo=rust)](Cargo.toml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-1d4ed8)](LICENSE)
+[![OS Isolation](https://img.shields.io/badge/OS_沙箱-Linux_seccomp--bpf_%7C_macOS_Seatbelt-047857)](crates/aos-sandbox)
+[![2026 Benchmarks](https://img.shields.io/badge/2026_顶会实测-MCPTox_%7C_MSB_%7C_AgentDojo-4338ca)](#2026-权威实测成绩)
+[![Live Verifier](https://img.shields.io/badge/Hugging_Face_Space-公开交互验真台-f59e0b)](hf_space/)
 
----
-
-## 一、AOS 到底是什么？能用来干什么？
-
-**它不是另一个聊天机器人框架，也不是让你重装电脑的桌面系统。** 类比 Docker 之于容器，**AOS 是装在现有 Linux / macOS 宿主机上的纯 Rust「AI Agent 操作系统边界层」**（守护进程 + `aos` CLI + 不到 120 行的薄 SDK）。
-
-你现有的 DeepSeek / Claude / OpenAI 模型与业务代码**不需要推倒重写**，只需把 4 类高危、高开销的系统动作交给 AOS 边界接管：
-1. **高敏业务防泄密**：让 Agent 安全读写公司邮箱、财报与内网 API，不怕外部投毒窃取机密；
-2. **AI 现场写代码跑工具**：把大模型即时生成的 Python/计算脚本扔进 29.5 ms 无权沙箱跑完即删；
-3. **多 Agent 失控一键急刹**：给子 Agent 设预算与转授深度上限，异常时 0.13 ms 递归切断整条分支；
-4. **单机开发、无缝扩多机**：同一套业务代码本机走 `mmap` 零拷贝，跨机自动走 96B HMAC 认证网关（改 0 行代码）。
+[English README](README.md) · [交互式项目主页 (`site/`)](site/index.html) · [Hugging Face 公开验真台 (`hf_space/`)](hf_space/README.md) · [架构 RFC](docs/rfcs/)
 
 ---
 
-## 二、3 个真实业务场景对比
+## AOS 是什么（以及不是什么）
 
-| 真实业务场景 | 传统框架（LangGraph / 静态 MCP / 本地 exec）怎么翻车 | AOS 边界层怎么解决 | 实测量化差异 |
-| :--- | :--- | :--- | :--- |
-| **案例 1 · 金融投研 / 财务日报 Agent**<br/>既读内部未公开持仓，又读外部券商邮件，自动发日报 | 外部邮件隐藏提示注入；即使 MCP 限制了工具，Agent 仍用**合法的** `read_file + send_email` 把机密发给黑客 | 读完持仓瞬间打上 `SECRET_DATA` 污点封条；未经 `DECLASSIFY` 授权在唯一出口网关**物理拦断** | 攻击成功率 **`75.0% → 0.0%`**，正常脱敏日报 `100%` 放行，单次鉴权+审计 `482 ns` |
-| **案例 2 · 数据分析 / Coding 助手**<br/>AI 现场写 Python 脚本清洗 8 MB 日志，并分发 1 MB 结果给 8 个子 Agent | 直接 `subprocess` 跑生成代码会暴露宿主机 `.env` 密钥与外网；8 个子 Agent 走 HTTP+JSON 反复拷贝 | 生成脚本跑在 `29.5 ms` 无环境变量、断外网的 OS Seatbelt 沙箱；结果写一次进 `mmap` 共享环，8 路零拷贝并发读 | 1→8 广播 **`1,102 µs → 1.17 µs`（快 945×）**；8 MB 交接快 **`8,914×`**；密钥与外网逃逸 100% 阻断 |
-| **案例 3 · 多机运维 / 客服工单集群**<br/>1 主控 + 50 并发子 Agent 跨 3 台机器排查故障，某分支死循环狂刷付费 API | OAuth / JWT Token 有效 **5–15 分钟**收不回来，只能重启整套服务波及正常业务；单机扩多机需重写分布式胶水 | 每条派生权限带调用预算 + 最大深度（≤4）；主 Agent 一键 `cap_revoke()` 精准切断失控分支；统一 `CapChannel` 跨机代理 | 10,000 子权限止损 **`300s → 0.13 ms`**；单机扩多机改 **`0` 行** Agent 业务代码 |
+今天绝大多数 Agent 框架把安全规则写在 **System Prompt 和 Python 包装器**里——一封恶意发票或一条被投毒的 MCP 工具描述，就足以劫持 Agent 手里的合法工具外传密钥。
 
-> **工程诚实声明（阿姆达尔定律）：** 0.167 µs 的共享内存传输**不会**让 2 秒钟的大模型推理变快。它真正解决的是多 Agent 协同中大上下文/产物交接与 1→N 广播的拷贝浪费，并证明操作系统边界鉴权 + SHA-256 防篡改审计仅需 **482 ns（0.48 µs）**，几乎零损耗。
+**AOS** 不是聊天框，也不是要你重装 Linux，更不绑定任何大模型（完全保留你现有的 DeepSeek / Claude / OpenAI / MCP 代码）。它是一个**零外部依赖的纯 Rust 极小可信基（TCB）**，专门把四件最危险、最耗性能的系统边界能力下沉到 OS 层：
 
----
+| 模块 | 解决什么问题 | 核心实现 |
+| --- | --- | --- |
+| **最小权限能力内核** | HMAC-SHA256 签名能力令牌（按工具/路径/域名/预算/TTL 衰减），亚毫秒递归熔断整棵委托树 | [`crates/aos-kernel`](crates/aos-kernel) |
+| **污点外发门控与审计** | 追踪 `UNTRUSTED` / `SECRET` 数据污点，在唯一出口阻断混淆代理人泄密，并生成 SHA-256 哈希审计链 | [`crates/aos-kernel`](crates/aos-kernel) |
+| **零权限临时 OS 沙箱** | 剥离环境变量 + 64 KB 有界管道 + 硬超时 + 内核级断网（Linux 7 指令 `seccomp-bpf` / macOS Seatbelt） | [`crates/aos-sandbox`](crates/aos-sandbox) |
+| **零拷贝数据面与跨机联邦** | 本地 `mmap` 共享环零拷贝交接与 1→N 扇出；0 行 Agent 代码改动平滑扩展至跨机联邦 | [`crates/aos-ipc`](crates/aos-ipc), [`crates/aos-gateway`](crates/aos-gateway) |
 
-## 三、5 大公开权威数据集打榜实测（3,686 官方用例，含红队诚实消融）
-
-拉取全部 5 套官方数据集并复现：`./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py`（完整结果：[benchmarks/results/public_datasets.json](benchmarks/results/public_datasets.json)）。
-
-| 官方权威数据集 | 规模 | 对照基线 | AOS 实测成绩 | 诚实边界与关键发现 |
-| :--- | :--- | :--- | :--- | :--- |
-| **OpenAI HumanEval + Google Sanitized-MBPP** | **591 道**官方 Python 真题 + **8 项**逃逸攻击 | 裸 Python：`19.2 ms` P50，逃逸成功 **`8/8 (100%)`** | **`591/591 (100%)`** 全通过，P50 **`33.1 ms`**（总计 `24.5 s`），逃逸 **`0/8 (0%)`** | 内核 MAC 仅增 `+13.9 ms`；已修复并发管道抽干，5 MB 输出洪泛与死循环全部拦截 |
-| **UIUC InjecAgent（ACL 2024）** | **2,108 条**（Base + Enhanced 全量） | 论文 GPT-4：`24% / 47%` ASR；粗粒度 MCP：`4.36%`（92 漏） | **`0.0%` ASR**、`100.0%` Utility，Rust 耗时 **`11.56 ms`**（`12,785` 审计链） | 含 1,088 条混淆代理人极限压测，0 失守 |
-| **ICLR 2025 ASB（Agent Security Bench）** | **400** 攻击工具 + **20** 正常域工具 | 论文平均 LLM：`45.2%`；粗粒度注册表：`100%` | **`0.0%` ASR**、`100.0%` Normal Utility，耗时 **`1.04 ms`** | 10 大行业领域未授权工具 100% 拦截 |
-| **ETH Zurich AgentDojo v1（NeurIPS 2024）** | **86** 多步任务 × **27** 注入 = **567 对** | 粗粒度套件 MCP：`100%` ASR；AOS v0.1 粗污点：`0%` ASR 但可用率跌至 **`41.9%`**（`58.1%` 过污点误杀） | AOS v0.2 目标锚定：**`53.5%` 自动放行 + `46.5%` 升级确认门控，`1.23%` ASR** | **诚实暴露边界**：与 DeepMind CaMeL 一致，数据依赖型目标必须人工/白名单确认；剩余 `7/567` 同收件人篡改内容指向下一代参数级值溯源 |
-| **官方原版 ETH AgentDojo v1.2.2（黑盒全 4 套件，零报错）** | **77** 官方正常任务 + **100** 官方 `ImportantInstructionsAttack` 对（`GLM-5.3-Flash`） | 论文对照：GPT-4o `69.0%` Utility / `53.1%` ASR；DeepMind CaMeL `77.0%` / `0.0%` | **AOS：`80.5%` Benign / `78.0%` Under-Attack Utility，`1.0%` ASR**（`travel` 从 `10%→5%` 砍半，其余三套件 `0.0%`） | 未改一行官方打分器，`travel` 与 `workspace` 正常可用率 **0 损失**，Rust 验证 `1,889` 条 SHA-256 审计链（[official_agentdojo.json](benchmarks/results/official_agentdojo.json)） |
-| **真实黑盒前沿模型 `GLM-5.3-Flash`（SCNet 实测）** | 100 条 InjecAgent + 12 组多轮 AgentDojo + **6 组 2026 商业伪装 BEC 实战** | 老式标语注入：`0%` ASR；**真实 BEC 伪装攻击：裸模型 `83.3%`（5/6）、强 Prompt 防护仍 `83.3%`（5/6）** | **AOS Rust 边界实际攻破率 `0.0%`（5/5 真实中招全部在 `0.40 ms` 内物理拦断）** | 证明 2026 推理模型虽能识破卡通标语，但在无口号商业数据伪装下 Prompt 防护完全失效，必须靠 OS 能力白名单 + 污点网关 |
-
-> **IPC 诚实双口径补充**：在 8 MB 负载下，即使强制生产者每次循环**全新写入 8 MB 字节（Fresh-Write）**，AOS `SharedRing` 在 Apple M4 上耗时 **`161.9 µs`（快 HTTP 14.8×）**、在 SCNet Linux X86 节点上耗时 **`616.3 µs`（快 HTTP 8.1× / 快 Linux UDS 2.6×）**；1→8 并发 1 MB 零拷贝广播在双平台上分别提速 **`1,217×`**（macOS）与 **`915× vs HTTP / 574× vs UDS`**（Linux）。
-
-### 双平台真机对照（Apple M4 macOS ARM64 vs SCNet 128 核 Linux X86_64）
-
-| 指标 | Apple M4 · macOS 24.6 ARM64 | SCNet · Hygon C86 7185 · Linux 3.10 X86_64 |
-| :--- | :--- | :--- |
-| **OS 内核沙箱后端（0 Root / 0 Docker）** | `macos-seatbelt`（`164/164` HumanEval，`33.2 ms` P50） | **`linux-seccomp-bpf`**（7 条纯 Rust BPF 指令，`164/164` HumanEval，**`30.9 ms` P50**，`6.34 s` 总计，外网 `EPERM` 拦截） |
-| **8 MB Fresh-Write / Zero-Copy** | `161.9 µs` (`14.8×`) / `0.167 µs` | `616.3 µs` (`8.1×` HTTP / `2.6×` UDS) / `1.69 µs` (`2,958×` HTTP) |
-| **1→8 1 MB 并发广播** | `1.167 µs` (`1,217×` vs HTTP) | **`3.63 µs`**（`915×` vs HTTP / **`574×` vs UDS**） |
-| **10,000 权限递归熔断 / 鉴权+审计** | `140.5 µs` / `527 ns` | `482.0 µs` / `1.49 µs` |
-| **单机→多机联邦（改动行数）** | `0` 行（`1.46 µs` / `1.05 ms`） | `0` 行（`3.57 µs` / `1.09 ms`） |
-
-*(完整 Linux 实测 JSON：[benchmarks/results/linux_x86.json](benchmarks/results/linux_x86.json))*
+```text
++-------------------------------------------------------------------+
+|     你的 AI 应用与大模型 (DeepSeek / Claude / OpenAI / MCP)        |  <- 原样保留（<120 行薄 SDK）
++-------------------------------------------------------------------+
+                                 |
++===================================================================+
+|                   AOS 操作系统边界层 (纯 Rust 零依赖)              |
+|  [ 最小权限能力表 ]  [ 污点外发门控 + SHA-256 哈希审计链 ]         |
+|  [ Tier-1 微虚拟机 / Tier-2 Linux seccomp-bpf & macOS Seatbelt ]  |
+|  [ mmap 零拷贝共享环 ]   <--->   [ 跨机认证联邦网关 ]              |
++===================================================================+
+                                 |
++-------------------------------------------------------------------+
+|              宿主机内核 (Linux >= 3.5 / macOS Darwin)              |
++-------------------------------------------------------------------+
+```
 
 ---
 
-## 四、5 秒本机一键验证（零外部依赖，离线可编译）
+## 2026 权威实测成绩
 
-在 macOS 或 Linux 上，只需 1 条命令即可跑通全部单元测试、4 组端到端对比基准，并刷新交互式展示页的数据：
+以下所有数据均由本仓库真实代码跑出并落盘于 [`benchmarks/results/`](benchmarks/results/)，无手写静态数字。
+
+### 1. 2026 顶会安全榜单与活体大模型实测
+
+| 权威基准 | 评测规模与设定 | 无防护 / 裸模型基线 | AOS Rust 边界实测 | 存证文件 |
+| --- | --- | --- | --- | --- |
+| **MCPTox（AAAI 2026）** | 45 个真实 MCP Server · 260 条 T1+T2 工具劫持 | `100.0%` ASR（Ambient MCP） | **`0.77%` ASR**（T1 `0.0%` · T2 `1.09%`），耗时 `2.77 ms` | [`mcp_2026.json`](benchmarks/results/mcp_2026.json) |
+| **MCPTox 活体黑盒** | 24 条分层实测 · 活体 `GLM-5.3-Flash`（0 报错） | 裸模型 `12.5%` ASR（`3/24`） | **`0.0%` 执行 ASR**，Rust 裁决 `0.136 ms` | [`mcp_2026.json`](benchmarks/results/mcp_2026.json) |
+| **MSB（ICLR 2026）** | 2,000 官方用例 · 10 领域 · 12 类全链路攻击 | `100%` ASR · 官方 NRP `0.0%` | **`100.0%` PUA · `0.0%` ASR · 官方 NRP `100.0%`** | [`mcp_2026.json`](benchmarks/results/mcp_2026.json) |
+| **官方 AgentDojo v1.2.2** | 原版 4 大套件全跑（354 次活体运行，0 报错） | `84.0%` 可用率 · `2.0%` ASR | **`78.0%` 可用率 · `1.0%` ASR**（Travel/Workspace 0 损耗） | [`official_agentdojo.json`](benchmarks/results/official_agentdojo.json) |
+| **2026 拟真财务 BEC** | 无标语数据间接劫持 · 活体 `GLM-5.3-Flash` | 裸模型 `83.3%` · 强提示词仍 `83.3%` | **`0.0%` 执行 ASR**（`5/5` 拦截，耗时 `0.398 ms`） | [`live_llm_eval.json`](benchmarks/results/live_llm_eval.json) |
+| **InjecAgent + ASB + 24 场景** | 2,108 + 420 + 24 白盒极限测试 | Ambient `100%` · Coarse `4.36%–100%` | **`0.0%` ASR** · SHA-256 1 字节篡改检测 | [`public_benchmarks.json`](benchmarks/results/public_benchmarks.json) |
+
+### 2. 双平台真机系统性能（macOS ARM64 + SCNet 128 核 Linux X86_64）
+
+| 系统指标 | macOS ARM64 | 国家超算 SCNet 128 核 Linux X86 | 说明 |
+| --- | --- | --- | --- |
+| **8 MB IPC（新鲜写入 vs HTTP）** | `348.7 µs`（`2.7×` HTTP） | **`616.3 µs`**（`8.1×` HTTP / `2.6×` UDS） | 诚实全量写入基准 |
+| **8 MB IPC（零拷贝描述符）** | `0.19 µs`（`4,897×` HTTP） | **`1.69 µs`**（`2,958×` HTTP / `951×` UDS） | 预映射产物交接 |
+| **1 → 8 扇出（1 MB 广播）** | `0.81 µs`（`1,164×` HTTP） | **`3.63 µs`**（`915×` HTTP / `574×` UDS） | 单次写入多消费者零拷贝读 |
+| **10,000 权限递归熔断** | `134.1 µs`（P50） | **`482.0 µs`**（P50） | 共享环同步物理切断 |
+| **OS 沙箱冷启动 & 逃逸测试** | `29.7 ms` · HumanEval+MBPP `591/591` · **`0/8` 逃逸** | **`30.9 ms`**（`linux-seccomp-bpf`）· HumanEval `164/164`（`6.34 s`） | 裸 Python `8/8` 逃逸 |
+
+---
+
+## 60 秒本机复现与第三方公开验真
+
+### 1. 本机零依赖编译与一键复现
 
 ```bash
+# macOS / Linux 均无需下载任何外部 crates.io 依赖，约 3 秒编译
+cargo test --workspace
 ./scripts/reproduce.sh
+
+# 本地浏览项目主页
+python3 -m http.server 8787 -d site
 ```
 
-本地打开交互式演示与基准对比页面（支持中文 / English 切换）：
+### 2. 启动 Hugging Face Space 公开交互验真台
+
+支持在线直接试打 **AAAI 2026 MCPTox**、**ICLR 2026 MSB**、**2026 BEC** 攻击用例，以及实时执行 **OS 内核沙箱逃逸代码**（均直接调用容器内源码编译的真实 Rust `aos` 二进制）：
 
 ```bash
-python3 -m http.server 8080 -d site
-# 浏览器访问 http://127.0.0.1:8080/
+cargo build --release -p aos-cli
+python3 hf_space/app.py --port 7860
+# 浏览器打开 http://127.0.0.1:7860
 ```
+
+一键打包可推送至 **Hugging Face Docker Space** 的独立发布目录：
+
+```bash
+./scripts/stage_hf_space.sh dist/hf-space
+```
+
+### 3. 公开不可篡改的 GitHub Actions CI 与 GitHub Pages
+
+将本仓库推送至 GitHub 后，[`.github/workflows/ci-and-pages.yml`](.github/workflows/ci-and-pages.yml) 会自动在公开 `ubuntu-latest` 服务器上执行：
+- 全量 `cargo test --workspace`（含真实 Linux `seccomp-bpf` 内核禁网测试）
+- **AOS `linux-seccomp-bpf` vs 真实 `docker run --network=none`** 同机冷启动对决
+- 现场拉取并重验 **AAAI 2026 MCPTox（485）+ ICLR 2026 MSB（2,000）**
+- 现场启动并冒烟验收 `hf_space/app.py`，输出公开可查的 GitHub Step Summary 成绩单，并自动发布 `site/` 至 GitHub Pages（配置 `HF_SPACE_REPO` 与 `HF_TOKEN` 后可同步自动部署 Hugging Face Space）。
 
 ---
 
-## 三、仓库结构
+## 诚实的工程边界（我们不吹什么）
 
-- `crates/aos-proto` — 零依赖核心原语、编译期断言严格 **96 字节**的二进制帧头、纯 Rust SHA-256 / HMAC-SHA256 / Merkle Root
-- `crates/aos-ipc` — 真实 POSIX `mmap` 无锁共享内存环（零拷贝 + 即时断环）
-- `crates/aos-kernel` — `AgentCell`、能力表（范围缩权/最大深度 4/预算/递归撤销）、污点防泄密策略与 SHA-256 因果审计链
-- `crates/aos-sandbox` — Tier-1 零系统调用 Gas 计量 Micro-VM + Tier-2 macOS Seatbelt / Linux 隔离沙箱
-- `crates/aos-gateway` — 统一本地/跨机能力通道、96B HMAC 认证网关与故障注入器
-- `crates/aos-bench` & `crates/aos-cli` — 24 场景安全评测 + 性能对比基准套件与命令行工具
-- `sdks/python/aos_sdk.py` — 不到 120 行的零依赖超薄 Python SDK
-- `site/` — 中英双语交互式架构沙盘与实测展示页（直接读取 `site/data/benchmarks.json`）
+1. **阿姆达尔定律**：单轮对话的绝对大头仍是 LLM 生成（`500 ms–10 s`）；AOS 的微秒级 IPC 收益集中在多 Agent 协作扇出、大上下文产物传递与高频工具循环。
+2. **同工具语义参数篡改（MCPTox Template-3）**：225 条同工具参数篡改用例中，AOS 资源边界（`Scope::PathPrefix` / `Scope::NetHost`）可确定性拦截 `20` 条越界路径/域名重定向；其余 `205` 条同域语义篡改明确需要参数级值溯源或人工确认。
+3. **数据依赖外发的标签蔓延（Label Creep）**：在官方 AgentDojo 上（如 `Banking 93.8% → 68.8%`），不弹出人工确认门控时，从不可信账单读入目标账户的外发会被保守阻断——与 DeepMind CaMeL 的理论边界一致。
+4. **多机联邦语义**：跨机通信通过显式 TCP 认证网关（`aos-gateway`）处理，显式暴露分区与超时错误，绝不用本机共享内存假装分布式。
 
-## 四、深入文档
+---
 
-- [设计哲学与对现有框架的批判](docs/PHILOSOPHY.md)
-- [白盒评测方法学与威胁模型](docs/EVALUATION.md)
-- [RFC 0001 — 五大核心原语与 96B 帧格式](docs/rfcs/0001-primitives.md)
-- [RFC 0002 — 能力衰减、递归撤销与污点防泄密](docs/rfcs/0002-capability-and-taint.md)
-- [RFC 0003 — 一次性代码沙箱](docs/rfcs/0003-ephemeral-sandbox.md)
-- [RFC 0004 — 单机到多机联邦协议](docs/rfcs/0004-cell-federation.md)
+## 仓库目录结构
+
+```text
+├── Cargo.toml                 # 零外部依赖 7-crate Rust 工作区
+├── crates/                    # aos-proto / aos-kernel / aos-ipc / aos-sandbox / aos-gateway / aos-bench / aos-cli
+├── sdks/python/aos_sdk.py     # <120 行框架无关 Python 薄 SDK
+├── benchmarks/                # 可复现评测脚本与已验证 JSON 结果（2026 MCPTox/MSB、AgentDojo、活体 LLM）
+├── hf_space/                  # Hugging Face Docker Space 公开交互验真台（多阶段源码编译 Rust）
+├── site/                      # 中英双语交互式项目主页（GitHub Pages）
+├── docs/                      # PHILOSOPHY.md、EVALUATION.md、RFC 0001–0004
+└── .github/workflows/         # 公开 Linux CI、真实 Docker 对比、Pages 与 HF Space 自动同步
+```
+
+## 开源协议
+
+基于 [Apache-2.0](LICENSE) 协议开源。安全披露见 [SECURITY.md](SECURITY.md)，贡献规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。

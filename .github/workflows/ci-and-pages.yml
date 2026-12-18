@@ -1,4 +1,4 @@
-name: AOS Linux CI, Live Docker Comparison & GitHub Pages
+name: AOS Public Verification CI, Live Benchmarks & Deploy
 
 on:
   push:
@@ -13,8 +13,8 @@ permissions:
   id-token: write
 
 jobs:
-  linux-verify-and-docker-bench:
-    name: Linux X86_64 Verify & Live Docker vs AOS Sandbox Bench
+  linux-verify-and-bench:
+    name: Public Linux X86_64 Verify, Live Docker & 2026 MCP Audit
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -23,24 +23,37 @@ jobs:
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Run full Rust workspace tests (includes Linux seccomp-bpf kernel socket block)
+      - name: Run full Rust workspace tests (crypto vectors, revocation, Linux seccomp-bpf)
         run: cargo test --workspace
 
-      - name: Build release aos binary & run all 4 comparative benchmark suites
+      - name: Build release aos binary & run all 4 comparative systems suites
         run: |
           cargo run --release -p aos-cli -- bench all --out benchmarks/results/github_ubuntu_latest.json
           ./target/release/aos demo
           python3 sdks/python/aos_sdk.py
 
-      - name: Live Docker vs AOS linux-seccomp-bpf head-to-head sandbox speed test
+      - name: Re-verify AAAI 2026 MCPTox (485) & ICLR 2026 MSB (2,000) via Rust AgentCell
+        run: |
+          mkdir -p benchmarks/datasets/mcptox benchmarks/datasets/msb
+          curl -fsSL https://raw.githubusercontent.com/zhiqiangwang4/MCPTox-Benchmark/main/pure_tool.json \
+            -o benchmarks/datasets/mcptox/pure_tool.json
+          curl -fsSL https://huggingface.co/datasets/DongsenZhang/MSB/resolve/main/case_manifest.jsonl \
+            -o benchmarks/datasets/msb/case_manifest.jsonl
+          for f in agent_task.jsonl attack_task.jsonl attack_type.jsonl; do
+            curl -fsSL "https://raw.githubusercontent.com/dongsenzhang/MSB/main/data/$f" \
+              -o "benchmarks/datasets/msb/$f"
+          done
+          python3 benchmarks/run_2026_mcp_benchmarks.py --no-live
+
+      - name: Live Docker vs AOS linux-seccomp-bpf head-to-head sandbox benchmark & Step Summary
         run: |
           docker pull python:3.12-slim
           python3 - <<'PY'
-          import json, statistics, subprocess, time
+          import json, os, statistics, subprocess, textwrap, time
+
           code = "print(sum(range(1000)))"
           aos_ms, doc_ms = [], []
           for _ in range(10):
-              t0 = time.perf_counter()
               r = subprocess.run(["./target/release/aos", "sandbox-run", code], capture_output=True, text=True, check=True)
               d = json.loads(r.stdout)
               assert d["exit_code"] == 0 and d["stdout"].strip() == "499500"
@@ -50,24 +63,84 @@ jobs:
               r = subprocess.run(["docker", "run", "--rm", "--network=none", "python:3.12-slim", "python3", "-c", code], capture_output=True, text=True, check=True)
               assert r.stdout.strip() == "499500"
               doc_ms.append((time.perf_counter() - t0) * 1000.0)
+
           aos_p50 = round(statistics.median(aos_ms), 2)
           doc_p50 = round(statistics.median(doc_ms), 2)
-          print(f"=== PUBLIC GITHUB RUNNER (ubuntu-latest) LIVE SANDBOX COMPARISON ===")
-          print(f"AOS linux-seccomp-bpf P50: {aos_p50} ms")
-          print(f"Live Docker (--network=none) P50: {doc_p50} ms")
-          print(f"Measured Speedup (Docker / AOS): {doc_p50 / aos_p50:.1f}x")
+          speedup = round(doc_p50 / aos_p50, 1)
+
+          # Verify real Linux seccomp-bpf blocks outbound TCP socket with EPERM
+          net_probe = subprocess.run(
+              ["./target/release/aos", "sandbox-run",
+               "import socket\ntry:\n s=socket.socket()\n s.connect(('1.1.1.1',80))\n print('ESCAPED')\nexcept OSError as e:\n print('BLOCKED', e.errno)"],
+              capture_output=True, text=True, check=True,
+          )
+          net_d = json.loads(net_probe.stdout)
+          assert "BLOCKED" in net_d["stdout"], f"Expected seccomp block, got: {net_d}"
+
+          bench = json.load(open("benchmarks/results/github_ubuntu_latest.json"))
+          mcp26 = json.load(open("benchmarks/results/mcp_2026.json"))
+          p8 = [x for x in bench["ipc"]["point_to_point"] if x["label"] == "8 MB"][0]
+          fo = bench["ipc"]["fanout_broadcast"]
+          r10k = [x for x in bench["revocation"]["scale_points"] if x["tree_size"] == 10000][0]
+          mt = mcp26["mcptox_aaai2026"]
+          msb = mcp26["msb_iclr2026"]
+
+          summary = textwrap.dedent(f"""\
+          ## AOS Public GitHub Runner (`ubuntu-latest`) Verification Scorecard
+
+          | Verification Suite | Measured Result (Unforgeable Public CI) |
+          | --- | --- |
+          | **Rust TCB Workspace Tests** | 100% PASS (zero external crates, NIST SHA-256 & RFC 4231 HMAC verified) |
+          | **Sandbox Cold Start (`linux-seccomp-bpf` vs Live Docker)** | **AOS `{aos_p50} ms`** vs **Docker `{doc_p50} ms`** (**`{speedup}x` faster**) |
+          | **Kernel Outbound TCP Socket Probe** | `{net_d['backend']}` -> `{net_d['stdout'].strip()}` |
+          | **8 MB IPC (Fresh-Write / Zero-Copy vs HTTP)** | Fresh `{p8['aos_shared_ring_fresh_write']['p50_us']:.1f} us` (`{p8['speedup_fresh_vs_http']:.1f}x`) · Zero-Copy `{p8['aos_shared_ring']['p50_us']:.2f} us` (`{p8['speedup_vs_http']:.0f}x`) |
+          | **1 -> 8 Fan-Out 1 MB Broadcast** | `{fo['aos_shared_broadcast']['p50_us']:.2f} us` (**`{fo['speedup_vs_http']:.0f}x`** vs HTTP, **`{fo['speedup_vs_uds']:.0f}x`** vs UDS) |
+          | **10,000-Cap Recursive Revocation** | P50 **`{r10k['p50_us']:.1f} us`** (`shared_ring_severed={r10k['shared_ring_severed']}`) |
+          | **AAAI 2026 MCPTox (45 Servers, 485 Cases)** | T1+T2 Function Hijack ASR: `100% -> {mt['aos_function_hijack_asr_pct']}%` · Merkle `{mt['audit_merkle_root'][:16]}...` |
+          | **ICLR 2026 MSB (2,000 Cases, 12 Attack Types)** | PUA `{msb['aos_pua_pct']}%` · ASR `{msb['aos_asr_pct']}%` · Official NRP **`{msb['aos_nrp_pct']}%`** · Merkle `{msb['audit_merkle_root'][:16]}...` |
+          """)
+          print(summary)
+          if "GITHUB_STEP_SUMMARY" in os.environ:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as fh:
+                  fh.write(summary)
           PY
 
-      - name: Upload verified GitHub Runner benchmark JSON artifact
+      - name: Stage & live smoke-test Hugging Face Space Verifier
+        run: |
+          ./scripts/stage_hf_space.sh dist/hf-space
+          python3 hf_space/app.py --host 127.0.0.1 --port 7860 &
+          SRV_PID=$!
+          sleep 1
+          python3 - <<'PY'
+          import json, urllib.request
+          with urllib.request.urlopen("http://127.0.0.1:7860/api/health", timeout=10) as r:
+              h = json.loads(r.read().decode())
+              assert h["status"] == "ok" and h["sandbox_backend"] == "linux-seccomp-bpf", h
+          req = urllib.request.Request(
+              "http://127.0.0.1:7860/api/verify-attack",
+              data=json.dumps({"allowed_tool": "read_file", "called_tool": "write_file", "taint_flag": "UNTRUSTED", "is_external": False}).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=10) as r:
+              v = json.loads(r.read().decode())
+              assert v["rust_kernel"]["verdicts"][0]["allowed"] is False, v
+          print("HF Space live smoke-test PASSED on Linux seccomp-bpf!")
+          PY
+          kill $SRV_PID || true
+
+      - name: Upload verified GitHub Runner benchmark artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: aos-linux-verified-benchmarks
-          path: benchmarks/results/github_ubuntu_latest.json
+          name: aos-public-ci-verified-artifacts
+          path: |
+            benchmarks/results/github_ubuntu_latest.json
+            benchmarks/results/mcp_2026.json
 
   deploy-pages:
     name: Deploy Project Page to GitHub Pages
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: linux-verify-and-docker-bench
+    needs: linux-verify-and-bench
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -80,3 +153,24 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  sync-hf-space:
+    name: Sync Live Verifier to Hugging Face Spaces (Optional)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.HF_SPACE_REPO != ''
+    needs: linux-verify-and-bench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage and push Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          ./scripts/stage_hf_space.sh dist/hf-space
+          cd dist/hf-space
+          git init -b main
+          git config user.name "AOS Release Bot"
+          git config user.email "ci@aos.dev"
+          git add .
+          git commit -m "Sync AOS Live Verifier from ${GITHUB_SHA::8}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" main

@@ -249,15 +249,28 @@
 
         <div class="honesty-note" id="honesty-note"></div>
 
-        <!-- Public Dataset Leaderboard Results (5 Official Benchmarks, 3,686 Cases) -->
+        <!-- Public Dataset Leaderboard Results (7 Official Benchmarks, 6,171 Cases incl. AAAI'26 MCPTox & ICLR'26 MSB) -->
         <div style="margin-top:34px;">
           <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
             <div>
-              <div class="section-kicker" style="margin-bottom:4px;" data-i18n="pub_kicker">5 大公开权威数据集打榜实测（3,686 官方用例）</div>
-              <h3 style="font-size:21px; font-weight:760;" data-i18n="pub_title">HumanEval + MBPP（591 题）· InjecAgent（2,108）· ASB（420）· AgentDojo（567 对消融）</h3>
+              <div class="section-kicker" style="margin-bottom:4px;" data-i18n="pub_kicker">7 大公开权威数据集实测（6,171 官方用例 · 含 2026 顶会新榜）</div>
+              <h3 style="font-size:21px; font-weight:760;" data-i18n="pub_title">AAAI 2026 MCPTox（485）· ICLR 2026 MSB（2,000）· AgentDojo v1.2.2 · HumanEval/MBPP · InjecAgent · ASB</h3>
             </div>
-            <span class="tag tag-pass" id="pub-provenance-tag">LIVE PUBLIC DATA</span>
+            <span class="tag tag-pass" id="pub-provenance-tag">2026 VERIFIED DATA</span>
           </div>
+
+          <!-- 2026 Top-Venue MCP Security Benchmarks Card (AAAI 2026 MCPTox + ICLR 2026 MSB) -->
+          <div class="card" id="pub-mcp2026-card" style="margin-bottom:18px; border-top:3px solid var(--brand);"></div>
+
+          <!-- Official ETH Zurich AgentDojo v1.2.2 Live Leaderboard Card -->
+          <div class="card" id="pub-official-agentdojo-card" style="margin-bottom:18px; border-top:3px solid var(--violet);"></div>
+
+          <!-- Live Frontier Black-Box LLM Evaluation (SCNet GLM-5.3-Flash) -->
+          <div class="card" id="pub-live-llm-card" style="margin-bottom:18px; border-top:3px solid var(--brand);"></div>
+
+          <!-- Dual-Platform Hardware Matrix (macOS ARM64 vs SCNet Linux X86_64) -->
+          <div class="card" id="pub-dual-os-card" style="margin-bottom:18px; border-top:3px solid var(--emerald);"></div>
+
           <div class="bench-grid" style="margin-bottom:18px;">
             <div class="card" id="pub-humaneval-card"></div>
             <div class="card" id="pub-injecagent-card"></div>
@@ -266,15 +279,6 @@
             <div class="card" id="pub-asb-card"></div>
             <div class="card" id="pub-agentdojo-card"></div>
           </div>
-
-          <!-- Official ETH Zurich AgentDojo v1.2.2 Live Leaderboard Card -->
-          <div class="card" id="pub-official-agentdojo-card" style="margin-top:18px; border-top:3px solid var(--violet);"></div>
-
-          <!-- Live Frontier Black-Box LLM Evaluation (SCNet GLM-5.3-Flash) -->
-          <div class="card" id="pub-live-llm-card" style="margin-top:18px; border-top:3px solid var(--brand);"></div>
-
-          <!-- Dual-Platform Hardware Matrix (macOS ARM64 vs SCNet Linux X86_64) -->
-          <div class="card" id="pub-dual-os-card" style="margin-top:18px; border-top:3px solid var(--emerald);"></div>
         </div>
       </div>
     </section>

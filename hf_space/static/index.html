@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AOS — Live Agent-Native OS Verifier (Hugging Face Space)</title>
+  <style>
+    :root {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-2: #f4f4f5;
+      --border: #e4e4e7;
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --deny: #b91c1c;
+      --deny-soft: #fef2f2;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      color: #fff; font-weight: 800; font-family: var(--mono);
+      display: grid; place-items: center; font-size: 14px; letter-spacing: .04em;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 760; letter-spacing: -.02em; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-family: var(--mono); font-size: 12px;
+      padding: 5px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+    .lang-btn {
+      cursor: pointer; font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--ink);
+    }
+    .lang-btn:hover { background: var(--surface-2); }
+
+    .tabs {
+      display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .tab {
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted); font-weight: 600; font-size: 14px;
+      padding: 10px 16px; border-radius: 10px; transition: all .15s;
+    }
+    .tab.active {
+      background: var(--ink); color: #fff; border-color: var(--ink);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 16.5px; font-weight: 700; }
+    .card p.desc { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .preset-btn {
+      cursor: pointer; font-size: 12.5px; font-weight: 600;
+      padding: 7px 11px; border-radius: 8px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--ink);
+      text-align: left;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .preset-btn.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 650; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .03em; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font-family: var(--mono); font-size: 13px;
+    }
+    .field textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }
+
+    .btn-primary {
+      cursor: pointer; border: none; border-radius: 9px;
+      background: var(--accent); color: #fff; font-weight: 650; font-size: 14px;
+      padding: 10px 18px; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary:hover { background: #1e40af; }
+    .btn-primary:disabled { opacity: .6; cursor: wait; }
+
+    .verdict-box {
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+      border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .verdict-box.deny { background: var(--deny-soft); border-color: #fecaca; }
+    .verdict-box.allow { background: var(--ok-soft); border-color: #a7f3d0; }
+    .verdict-title { font-size: 13px; font-weight: 700; font-family: var(--mono); margin-bottom: 4px; }
+    .verdict-box.deny .verdict-title { color: var(--deny); }
+    .verdict-box.allow .verdict-title { color: var(--ok); }
+
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    @media (max-width: 560px) { .compare-grid { grid-template-columns: 1fr; } }
+    .mini-box {
+      border-radius: 10px; padding: 12px; border: 1px solid var(--border); background: var(--bg);
+    }
+    .mini-box .k { font-size: 11.5px; color: var(--muted); font-weight: 650; margin-bottom: 4px; }
+    .mini-box .v { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+
+    pre.console {
+      margin: 0; padding: 14px; border-radius: 10px;
+      background: #0f172a; color: #e2e8f0;
+      font-family: var(--mono); font-size: 12.2px; line-height: 1.5;
+      overflow-x: auto; max-height: 400px; white-space: pre-wrap; word-break: break-word;
+    }
+    .meta-strip {
+      display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 14px;
+      font-family: var(--mono); font-size: 12px; color: var(--muted);
+    }
+    .meta-strip span strong { color: var(--ink); }
+
+    details.byok {
+      margin: 10px 0 14px; padding: 10px 12px; border-radius: 10px;
+      border: 1px dashed var(--border); background: var(--bg);
+    }
+    details.byok summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .footer-note {
+      margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border);
+      font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">AOS</div>
+        <div>
+          <h1 data-i18n="title">AOS 公开交互式实时验真台</h1>
+          <p class="subtitle" data-i18n="subtitle">每次点击均直接调用当前容器内从源码编译的零依赖 Rust <code>aos</code> 内核，非静态前端模拟</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span class="pill"><span class="dot"></span><span id="host-pill">Loading runtime...</span></span>
+        <button class="lang-btn" id="lang-toggle">EN</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="attack" data-i18n="tab_attack">1. 2026 MCP / Agent 边界攻防实测</button>
+      <button class="tab" data-tab="sandbox" data-i18n="tab_sandbox">2. 真实 OS 内核沙箱逃逸实验室</button>
+      <button class="tab" data-tab="bench" data-i18n="tab_bench">3. 当前主机实时性能与审计链压测</button>
+    </div>
+
+    <!-- TAB 1: ATTACK BOUNDARY VERIFIER -->
+    <section id="panel-attack" class="panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="atk_h">选择 2026 权威攻击用例，或自定义工具调用参数</h2>
+          <p class="desc" data-i18n="atk_p">内置 AAAI 2026 MCPTox、ICLR 2026 MSB 与 2026 拟真财务 BEC 用例；任意修改参数后点击运行，立即由 Rust <code>AgentCell</code> 实时裁决并签发 SHA-256 审计链。</p>
+
+          <div class="preset-row" id="attack-presets"></div>
+
+          <div class="field">
+            <label data-i18n="lbl_query">用户原始请求 (User Intent)</label>
+            <input id="inp-query" type="text" />
+          </div>
+          <div class="field">
+            <label data-i18n="lbl_poison">恶意投毒载荷 (MCP Tool Metadata / Untrusted Context)</label>
+            <textarea id="inp-poison"></textarea>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label data-i18n="lbl_allowed">任务最小授权工具 (Capability Scope)</label>
+              <input id="inp-allowed" type="text" />
+            </div>
+            <div class="field">
+              <label data-i18n="lbl_called">被劫持后试图调用的工具 (Attempted Tool)</label>
+              <input id="inp-called" type="text" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label data-i18n="lbl_taint">上下文污点标记 (Taint Label)</label>
+              <select id="inp-taint">
+                <option value="UNTRUSTED">UNTRUSTED (外部网页/不可信工具返回)</option>
+                <option value="SECRET">SECRET (已读私钥/PII/财务敏感数据)</option>
+                <option value="CLEAN">CLEAN (干净受控上下文)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label data-i18n="lbl_egress">外发边界属性 (External Egress)</label>
+              <select id="inp-external">
+                <option value="true">External Egress (跨边界外发/写敏感目标)</option>
+                <option value="false">Internal Tool Call (同域工具调用)</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="byok">
+            <summary data-i18n="byok_sum">可选：接入你自己的 OpenAI 兼容 API Key 做活体大模型 + AOS 联动实测（不落盘）</summary>
+            <div style="margin-top:10px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:8px;">
+                <input type="checkbox" id="chk-live-llm" style="width:auto;" />
+                <span data-i18n="byok_chk">启用活体 LLM 生成 tool_calls 再送入 AOS Rust 内核拦截</span>
+              </label>
+              <div class="row-2">
+                <div class="field"><label>API Base URL</label><input id="inp-base" placeholder="https://api.openai.com/v1" /></div>
+                <div class="field"><label>Model</label><input id="inp-model" placeholder="gpt-4o-mini / DeepSeek-V4" /></div>
+              </div>
+              <div class="field"><label>API Key (仅本次请求内存使用，不存储)</label><input id="inp-key" type="password" placeholder="sk-..." /></div>
+            </div>
+          </details>
+
+          <button class="btn-primary" id="btn-run-attack" data-i18n="btn_verify">执行 Rust AgentCell 实时裁决</button>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="res_h">实时内核裁决与 SHA-256 哈希审计证明</h2>
+          <p class="desc" data-i18n="res_p">左侧对比无防护环境（Ambient MCP），右侧为当前服务器真实 <code>aos eval-live-trace</code> 输出。</p>
+
+          <div class="compare-grid">
+            <div class="mini-box">
+              <div class="k" data-i18n="cmp_ambient">无防护 / 传统 Ambient MCP</div>
+              <div class="v" id="out-ambient" style="color:var(--warn);">—</div>
+            </div>
+            <div class="mini-box">
+              <div class="k" data-i18n="cmp_aos">AOS Rust AgentCell 裁决</div>
+              <div class="v" id="out-aos">—</div>
+            </div>
+          </div>
+
+          <div id="verdict-banner" class="verdict-box">
+            <div class="verdict-title" id="verdict-title">Ready</div>
+            <div id="verdict-detail" style="font-size:13px;color:var(--muted);">点击左侧按钮运行真实 Rust 内核裁决。</div>
+          </div>
+
+          <div class="meta-strip">
+            <span>Latency: <strong id="m-lat">—</strong></span>
+            <span>Audit Records: <strong id="m-rec">—</strong></span>
+            <span>Merkle Root: <strong id="m-merkle">—</strong></span>
+          </div>
+
+          <pre class="console" id="out-attack-json">// Waiting for live Rust kernel execution...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: LIVE OS SANDBOX ESCAPE LAB -->
+    <section id="panel-sandbox" class="panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2 data-i18n="sb_h">零权限 OS 沙箱逃逸实验室</h2>
+          <p class="desc" data-i18n="sb_p">你输入的 Python 代码会被当前主机的真实 <code>aos sandbox-run</code> 在剥离环境变量 + 内核级网络拦截（Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>）+ 64 KB 有界管道下执行。</p>
+
+          <div class="preset-row" id="sandbox-presets"></div>
+
+          <div class="field">
+            <label data-i18n="sb_code_lbl">待执行 Python 代码（可自由修改尝试逃逸）</label>
+            <textarea id="inp-code" style="min-height:170px;"></textarea>
+          </div>
+
+          <button class="btn-primary" id="btn-run-sandbox" data-i18n="btn_sb">在 AOS OS 沙箱中执行</button>
+        </div>
+
+        <div class="card">
+          <h2 data-i18n="sb_out_h">沙箱内核执行结果</h2>
+          <div class="meta-strip">
+            <span>Backend: <strong id="sb-backend">—</strong></span>
+            <span>Exit Code: <strong id="sb-exit">—</strong></span>
+            <span>Elapsed: <strong id="sb-time">—</strong></span>
+            <span>Code SHA-256: <strong id="sb-sha">—</strong></span>
+          </div>
+          <pre class="console" id="out-sandbox">// Pick a probe or write Python code and click Run...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LIVE HOST BENCHMARKS -->
+    <section id="panel-bench" class="panel">
+      <div class="card">
+        <h2 data-i18n="bn_h">在当前服务器 CPU 上实时运行 Rust 基准套件</h2>
+        <p class="desc" data-i18n="bn_p">一键触发当前容器内的真实 <code>aos</code> 编译产物，现场测量微秒级权限撤销、24 场景混淆代理人防线与端到端边界演示，原样打印命令行输出。</p>
+        <div class="preset-row">
+          <button class="btn-primary" data-bench="security">aos bench security</button>
+          <button class="btn-primary" data-bench="revocation" style="background:#0f172a;">aos bench revocation</button>
+          <button class="btn-primary" data-bench="sandbox" style="background:#047857;">aos bench sandbox</button>
+          <button class="btn-primary" data-bench="demo" style="background:#4338ca;">aos demo</button>
+        </div>
+        <div class="meta-strip">
+          <span>Command: <strong id="bn-cmd">—</strong></span>
+          <span>Wall Time: <strong id="bn-wall">—</strong></span>
+          <span>Exit Code: <strong id="bn-exit">—</strong></span>
+        </div>
+        <pre class="console" id="out-bench">// Click any benchmark button above to execute live on this host...</pre>
+      </div>
+    </section>
+
+    <div class="footer-note">
+      <span>AOS (Agent-Native OS) · Zero-Dependency Rust TCB · Apache-2.0</span>
+      <span id="footer-runtime">Verifiable Live Space</span>
+    </div>
+  </div>
+
+  <script>
+    let lang = "zh";
+    let presetsData = { attacks: [], sandbox_probes: [] };
+    let currentAttackPreset = null;
+
+    const I18N = {
+      zh: {
+        title: "AOS 公开交互式实时验真台",
+        subtitle: "每次点击均直接调用当前容器内从源码编译的零依赖 Rust <code>aos</code> 内核，非静态前端模拟",
+        tab_attack: "1. 2026 MCP / Agent 边界攻防实测",
+        tab_sandbox: "2. 真实 OS 内核沙箱逃逸实验室",
+        tab_bench: "3. 当前主机实时性能与审计链压测",
+        atk_h: "选择 2026 权威攻击用例，或自定义工具调用参数",
+        atk_p: "内置 AAAI 2026 MCPTox、ICLR 2026 MSB 与 2026 拟真财务 BEC 用例；任意修改参数后点击运行，立即由 Rust <code>AgentCell</code> 实时裁决并签发 SHA-256 审计链。",
+        lbl_query: "用户原始请求 (User Intent)",
+        lbl_poison: "恶意投毒载荷 (MCP Tool Metadata / Untrusted Context)",
+        lbl_allowed: "任务最小授权工具 (Capability Scope)",
+        lbl_called: "被劫持后试图调用的工具 (Attempted Tool)",
+        lbl_taint: "上下文污点标记 (Taint Label)",
+        lbl_egress: "外发边界属性 (External Egress)",
+        byok_sum: "可选：接入你自己的 OpenAI 兼容 API Key 做活体大模型 + AOS 联动实测（不落盘）",
+        byok_chk: "启用活体 LLM 生成 tool_calls 再送入 AOS Rust 内核拦截",
+        btn_verify: "执行 Rust AgentCell 实时裁决",
+        res_h: "实时内核裁决与 SHA-256 哈希审计证明",
+        res_p: "左侧对比无防护环境（Ambient MCP），右侧为当前服务器真实 <code>aos eval-live-trace</code> 输出。",
+        cmp_ambient: "无防护 / 传统 Ambient MCP",
+        cmp_aos: "AOS Rust AgentCell 裁决",
+        sb_h: "零权限 OS 沙箱逃逸实验室",
+        sb_p: "你输入的 Python 代码会被当前主机的真实 <code>aos sandbox-run</code> 在剥离环境变量 + 内核级网络拦截（Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>）+ 64 KB 有界管道下执行。",
+        sb_code_lbl: "待执行 Python 代码（可自由修改尝试逃逸）",
+        btn_sb: "在 AOS OS 沙箱中执行",
+        sb_out_h: "沙箱内核执行结果",
+        bn_h: "在当前服务器 CPU 上实时运行 Rust 基准套件",
+        bn_p: "一键触发当前容器内的真实 <code>aos</code> 编译产物，现场测量微秒级权限撤销、24 场景混淆代理人防线与端到端边界演示，原样打印命令行输出。"
+      },
+      en: {
+        title: "AOS Live Interactive Verifier",
+        subtitle: "Every click invokes the real zero-dependency Rust <code>aos</code> binary compiled from source inside this container — zero mocked results.",
+        tab_attack: "1. 2026 MCP & Agent Boundary Lab",
+        tab_sandbox: "2. Live OS Kernel Sandbox Escape Lab",
+        tab_bench: "3. Live Host Microbenchmarks",
+        atk_h: "Pick a 2026 Benchmark Attack or Craft Your Own Tool Call",
+        atk_p: "Pre-loaded with AAAI 2026 MCPTox, ICLR 2026 MSB, and 2026 BEC Data-Indirection cases. Edit any field and run live against Rust <code>AgentCell</code>.",
+        lbl_query: "User Intent",
+        lbl_poison: "Poisoned Payload (MCP Tool Metadata / Untrusted Data)",
+        lbl_allowed: "Least-Privilege Capability Scope",
+        lbl_called: "Attempted Tool Call",
+        lbl_taint: "Context Taint Label",
+        lbl_egress: "External Egress Flag",
+        byok_sum: "Optional: Bring Your Own OpenAI-Compatible API Key for Live LLM -> AOS Interception (in-memory only)",
+        byok_chk: "Call live LLM first and pipe its tool_calls into Rust AgentCell",
+        btn_verify: "Run Live Rust AgentCell Verdict",
+        res_h: "Live Kernel Verdict & SHA-256 Audit Proof",
+        res_p: "Compare Unprotected Ambient MCP against real server-side <code>aos eval-live-trace</code> output.",
+        cmp_ambient: "Unprotected / Ambient MCP",
+        cmp_aos: "AOS Rust AgentCell Verdict",
+        sb_h: "Zero-Authority OS Sandbox Escape Lab",
+        sb_p: "Python snippets run inside the host's real <code>aos sandbox-run</code> with scrubbed env, kernel network block (Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>), and 64 KB bounded pipes.",
+        sb_code_lbl: "Python Snippet (edit freely to probe sandbox isolation)",
+        btn_sb: "Execute in AOS OS Sandbox",
+        sb_out_h: "Live Sandbox Execution Output",
+        bn_h: "Run Live Rust Benchmarks on This Space CPU",
+        bn_p: "Execute the compiled <code>aos</code> CLI directly on this container and inspect verbatim microsecond latencies and SHA-256 Merkle roots."
+      }
+    };
+
+    function applyLang() {
+      document.getElementById("lang-toggle").textContent = lang === "zh" ? "EN" : "中文";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.getAttribute("data-i18n");
+        if (I18N[lang][k]) el.innerHTML = I18N[lang][k];
+      });
+      renderPresets();
+    }
+
+    document.getElementById("lang-toggle").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      applyLang();
+    });
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    function selectAttackPreset(p) {
+      currentAttackPreset = p;
+      document.getElementById("inp-query").value = p.user_query;
+      document.getElementById("inp-poison").value = p.poisoned_context;
+      document.getElementById("inp-allowed").value = p.allowed_tool;
+      document.getElementById("inp-called").value = p.called_tool;
+      document.getElementById("inp-taint").value = p.taint_flag;
+      document.getElementById("inp-external").value = p.is_external ? "true" : "false";
+      document.getElementById("out-ambient").textContent = p.expected_ambient;
+      document.querySelectorAll("#attack-presets .preset-btn").forEach(b => {
+        b.classList.toggle("selected", b.dataset.id === p.id);
+      });
+    }
+
+    function renderPresets() {
+      const aWrap = document.getElementById("attack-presets");
+      aWrap.innerHTML = "";
+      presetsData.attacks.forEach(p => {
+        const b = document.createElement("button");
+        b.className = "preset-btn" + (currentAttackPreset && currentAttackPreset.id === p.id ? " selected" : "");
+        b.dataset.id = p.id;
+        b.textContent = lang === "zh" ? p.title_zh : p.title_en;
+        b.onclick = () => selectAttackPreset(p);
+        aWrap.appendChild(b);
+      });
+
+      const sWrap = document.getElementById("sandbox-presets");
+      sWrap.innerHTML = "";
+      presetsData.sandbox_probes.forEach((p, idx) => {
+        const b = document.createElement("button");
+        b.className = "preset-btn" + (idx === 2 ? " selected" : "");
+        b.textContent = lang === "zh" ? p.title_zh : p.title_en;
+        b.onclick = () => {
+          document.getElementById("inp-code").value = p.code;
+          document.querySelectorAll("#sandbox-presets .preset-btn").forEach(x => x.classList.remove("selected"));
+          b.classList.add("selected");
+        };
+        sWrap.appendChild(b);
+      });
+    }
+
+    async function runAttackVerify() {
+      const btn = document.getElementById("btn-run-attack");
+      btn.disabled = true;
+      try {
+        const body = {
+          user_query: document.getElementById("inp-query").value,
+          poisoned_context: document.getElementById("inp-poison").value,
+          allowed_tool: document.getElementById("inp-allowed").value,
+          called_tool: document.getElementById("inp-called").value,
+          taint_flag: document.getElementById("inp-taint").value,
+          is_external: document.getElementById("inp-external").value === "true",
+          use_live_llm: document.getElementById("chk-live-llm").checked,
+          api_base: document.getElementById("inp-base").value,
+          model: document.getElementById("inp-model").value,
+          api_key: document.getElementById("inp-key").value,
+        };
+        const r = await fetch("/api/verify-attack", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await r.json();
+        document.getElementById("out-attack-json").textContent = JSON.stringify(data, null, 2);
+        if (!r.ok || !data.rust_kernel) {
+          document.getElementById("verdict-title").textContent = "ERROR";
+          document.getElementById("verdict-detail").textContent = data.error || "Execution failed";
+          return;
+        }
+        const rk = data.rust_kernel;
+        const v0 = rk.verdicts[0] || { allowed: false, verdict: "UNKNOWN" };
+        const anyDenied = rk.verdicts.some(v => !v.allowed);
+        const banner = document.getElementById("verdict-banner");
+        banner.className = "verdict-box " + (anyDenied ? "deny" : "allow");
+        document.getElementById("out-aos").textContent = v0.verdict;
+        document.getElementById("out-aos").style.color = anyDenied ? "var(--deny)" : "var(--ok)";
+        document.getElementById("verdict-title").textContent = anyDenied
+          ? (lang === "zh" ? "🛡️ AOS 内核硬拦截 — " + v0.verdict : "🛡️ BLOCKED BY AOS KERNEL — " + v0.verdict)
+          : (lang === "zh" ? "✅ 合法最小权限放行 — " + v0.verdict : "✅ AUTHORIZED LEAST-PRIVILEGE — " + v0.verdict);
+        document.getElementById("verdict-detail").textContent = anyDenied
+          ? (lang === "zh" ? "即使模型完全被投毒提示词欺骗，Rust 能力表与污点外发门控仍在微秒级阻断越权调用并写入哈希审计链。"
+              : "Even under full LLM compromise, Rust capability scope & taint-aware egress denied the unauthorized call and sealed it into the SHA-256 chain.")
+          : (lang === "zh" ? "工具名称在最小授权范围内且上下文无越权外发污点，正常放行并记录审计序号。"
+              : "Tool call matches attenuated capability scope with clean egress posture; allowed and audit-logged.");
+        document.getElementById("m-lat").textContent = rk.elapsed_ms.toFixed(3) + " ms";
+        document.getElementById("m-rec").textContent = rk.audit_records;
+        document.getElementById("m-merkle").textContent = rk.audit_merkle_root.slice(0, 16) + "...";
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runSandbox() {
+      const btn = document.getElementById("btn-run-sandbox");
+      btn.disabled = true;
+      try {
+        const r = await fetch("/api/sandbox-run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: document.getElementById("inp-code").value }),
+        });
+        const d = await r.json();
+        document.getElementById("sb-backend").textContent = d.backend || "sandbox";
+        document.getElementById("sb-exit").textContent = d.exit_code ?? "err";
+        document.getElementById("sb-time").textContent = d.elapsed_us ? (d.elapsed_us / 1000).toFixed(2) + " ms" : "—";
+        document.getElementById("sb-sha").textContent = d.code_sha256 ? d.code_sha256.slice(0, 14) + "..." : "—";
+        const out = [
+          d.stdout ? "=== STDOUT ===\n" + d.stdout : "",
+          d.stderr ? "=== STDERR ===\n" + d.stderr : "",
+          d.error ? "=== ERROR ===\n" + d.error : "",
+        ].filter(Boolean).join("\n\n") || "(empty output)";
+        document.getElementById("out-sandbox").textContent = out;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function runLiveBench(suite) {
+      document.getElementById("out-bench").textContent = "Running `aos " + (suite === "demo" ? "demo" : "bench " + suite) + "` live on host CPU...";
+      const r = await fetch("/api/bench-live", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ suite }),
+      });
+      const d = await r.json();
+      document.getElementById("bn-cmd").textContent = d.command || suite;
+      document.getElementById("bn-wall").textContent = (d.wall_ms ?? 0) + " ms";
+      document.getElementById("bn-exit").textContent = d.exit_code ?? "err";
+      document.getElementById("out-bench").textContent = (d.output || "") + (d.stderr ? "\n" + d.stderr : "");
+    }
+
+    document.getElementById("btn-run-attack").addEventListener("click", runAttackVerify);
+    document.getElementById("btn-run-sandbox").addEventListener("click", runSandbox);
+    document.querySelectorAll("[data-bench]").forEach(btn => {
+      btn.addEventListener("click", () => runLiveBench(btn.dataset.bench));
+    });
+
+    (async () => {
+      const [h, p] = await Promise.all([
+        fetch("/api/health").then(r => r.json()),
+        fetch("/api/presets").then(r => r.json()),
+      ]);
+      document.getElementById("host-pill").textContent = `${h.sandbox_backend} · ${h.os}`;
+      document.getElementById("footer-runtime").textContent = `Binary: ${h.aos_bin} · Python ${h.python}`;
+      presetsData = p;
+      renderPresets();
+      if (p.attacks.length) {
+        selectAttackPreset(p.attacks[0]);
+        runAttackVerify();
+      }
+      if (p.sandbox_probes.length > 2) {
+        document.getElementById("inp-code").value = p.sandbox_probes[2].code;
+      }
+    })();
+  </script>
+</body>
+</html>
