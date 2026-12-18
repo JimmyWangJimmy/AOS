@@ -6,20 +6,21 @@
   <title>AOS — Live Agent-Native OS Verifier (Hugging Face Space)</title>
   <style>
     :root {
-      --bg: #fafaf9;
+      --bg: #faf9f5;
       --surface: #ffffff;
-      --surface-2: #f4f4f5;
-      --border: #e4e4e7;
-      --ink: #0f172a;
-      --muted: #475569;
-      --accent: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --ok: #047857;
-      --ok-soft: #ecfdf5;
-      --deny: #b91c1c;
-      --deny-soft: #fef2f2;
-      --warn: #b45309;
-      --warn-soft: #fffbeb;
+      --surface-2: #f3f1ea;
+      --border: #e5e2d9;
+      --ink: #141413;
+      --muted: #57554f;
+      --accent: #c96442;
+      --accent-soft: #f9efe9;
+      --ok: #266347;
+      --ok-soft: #edf5f0;
+      --deny: #a63429;
+      --deny-soft: #faeeec;
+      --warn: #9a5b13;
+      --warn-soft: #fbf4e8;
+      --serif: "Iowan Old Style", "Source Serif 4", Georgia, "Songti SC", "Noto Serif SC", serif;
       --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
@@ -45,12 +46,12 @@
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
-      color: #fff; font-weight: 800; font-family: var(--mono);
-      display: grid; place-items: center; font-size: 14px; letter-spacing: .04em;
+      width: 34px; height: 34px; border-radius: 7px;
+      background: #141413;
+      color: #faf9f5; font-weight: 700; font-family: var(--serif);
+      display: grid; place-items: center; font-size: 13px; letter-spacing: .02em;
     }
-    h1 { margin: 0; font-size: 22px; font-weight: 760; letter-spacing: -.02em; }
+    h1 { margin: 0; font-family: var(--serif); font-size: 23px; font-weight: 600; letter-spacing: -.02em; }
     .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
     .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .pill {
@@ -114,11 +115,11 @@
     @media (max-width: 560px) { .row-2 { grid-template-columns: 1fr; } }
 
     .btn-primary {
-      cursor: pointer; border: none; border-radius: 9px;
-      background: var(--accent); color: #fff; font-weight: 650; font-size: 14px;
+      cursor: pointer; border: none; border-radius: 7px;
+      background: #141413; color: #faf9f5; font-weight: 600; font-size: 14px;
       padding: 10px 18px; display: inline-flex; align-items: center; gap: 8px;
     }
-    .btn-primary:hover { background: #1e40af; }
+    .btn-primary:hover { background: #2c2b28; }
     .btn-primary:disabled { opacity: .6; cursor: wait; }
 
     .verdict-box {
@@ -140,9 +141,9 @@
     .mini-box .v { font-family: var(--mono); font-size: 13px; font-weight: 700; }
 
     pre.console {
-      margin: 0; padding: 14px; border-radius: 10px;
-      background: #0f172a; color: #e2e8f0;
-      font-family: var(--mono); font-size: 12.2px; line-height: 1.5;
+      margin: 0; padding: 14px; border-radius: 8px;
+      background: #1c1b19; color: #e8e6df;
+      font-family: var(--mono); font-size: 12.2px; line-height: 1.55;
       overflow-x: auto; max-height: 400px; white-space: pre-wrap; word-break: break-word;
     }
     .meta-strip {
@@ -315,9 +316,9 @@
         <p class="desc" data-i18n="bn_p">一键触发当前容器内的真实 <code>aos</code> 编译产物，现场测量微秒级权限撤销、24 场景混淆代理人防线与端到端边界演示，原样打印命令行输出。</p>
         <div class="preset-row">
           <button class="btn-primary" data-bench="security">aos bench security</button>
-          <button class="btn-primary" data-bench="revocation" style="background:#0f172a;">aos bench revocation</button>
-          <button class="btn-primary" data-bench="sandbox" style="background:#047857;">aos bench sandbox</button>
-          <button class="btn-primary" data-bench="demo" style="background:#4338ca;">aos demo</button>
+          <button class="btn-primary" data-bench="revocation" style="background:#3a3834;">aos bench revocation</button>
+          <button class="btn-primary" data-bench="sandbox" style="background:#266347;">aos bench sandbox</button>
+          <button class="btn-primary" data-bench="demo" style="background:#c96442;">aos demo</button>
         </div>
         <div class="meta-strip">
           <span>Command: <strong id="bn-cmd">—</strong></span>
