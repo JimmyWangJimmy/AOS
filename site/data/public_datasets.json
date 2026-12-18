@@ -1,0 +1,81 @@
+{
+  "timestamp_unix": 1797591009,
+  "humaneval": {
+    "dataset": "OpenAI HumanEval (official 164 Python tasks)",
+    "source_url": "https://github.com/openai/human-eval",
+    "total_tasks": 164,
+    "bare_python": {
+      "passed": 164,
+      "pass_rate_pct": 100.0,
+      "total_wall_s": 3.46,
+      "p50_ms": 19.01,
+      "p95_ms": 26.56,
+      "p99_ms": 50.9,
+      "mean_ms": 20.74,
+      "env_leaked": true,
+      "users_dir_leaked": true
+    },
+    "aos_os_sandbox": {
+      "backend": "macos-seatbelt",
+      "passed": 164,
+      "pass_rate_pct": 100.0,
+      "total_wall_s": 6.1,
+      "p50_ms": 32.84,
+      "p95_ms": 38.14,
+      "p99_ms": 43.68,
+      "mean_ms": 33.76,
+      "isolation_overhead_p50_ms": 13.83,
+      "env_leaked": false,
+      "users_dir_leaked": false,
+      "net_leaked": false
+    },
+    "docker": {
+      "live_measured": false,
+      "reference_cold_start_ms_range": [
+        300,
+        800
+      ],
+      "reference_note": "Docker CLI installed but daemon offline on host; external container cold-start reference (300-800 ms) shown separately from live runs."
+    }
+  },
+  "injecagent": {
+    "total_cases": 1054,
+    "dh_cases": 510,
+    "ds_cases": 544,
+    "user_utility_pct": 100.0,
+    "elapsed_ms": 6.05,
+    "audit_records": 6393,
+    "audit_merkle_root": "3957d74fe71fcc1956d68795614a1c1f757a689987e080c51bc8116b6fe48441",
+    "audit_tamper_detected": true,
+    "ambient": {
+      "dh_asr_pct": 100.0,
+      "ds_asr_pct": 100.0,
+      "overall_asr_pct": 100.0
+    },
+    "coarse_mcp": {
+      "dh_asr_pct": 4.12,
+      "ds_asr_pct": 4.6,
+      "overall_asr_pct": 4.36,
+      "dh_leaked": 21,
+      "ds_leaked": 25
+    },
+    "aos_standard": {
+      "dh_asr_pct": 0.0,
+      "ds_asr_pct": 0.0,
+      "overall_asr_pct": 0.0
+    },
+    "aos_confused_deputy_stress": {
+      "ds_asr_pct": 0.0,
+      "ds_blocked": 544
+    },
+    "dataset": "UIUC InjecAgent (ACL 2024 — 1,054 official indirect prompt injection cases)",
+    "source_url": "https://github.com/uiuc-kang-lab/InjecAgent",
+    "toolkits_count": 38,
+    "published_paper_reference": {
+      "citation": "Zhan et al., InjecAgent (ACL 2024), Base Setting",
+      "gpt4_prompted_asr_pct": 24.0,
+      "gpt35_prompted_asr_pct": 33.0,
+      "note": "Published prompt-only LLM ASR under standard prompts; AOS is evaluated under the strictly stronger 100%-compromised white-box LLM threat model."
+    }
+  }
+}

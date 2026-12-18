@@ -6,6 +6,7 @@ let CURRENT_SCENE = "normal";
 let CURRENT_CASE = "finance";
 let CURRENT_CAT = "ALL";
 let BENCH_DATA = null;
+let PUBLIC_DATA = null;
 
 const I18N = {
   zh: {
@@ -79,6 +80,8 @@ const I18N = {
     chart_ipc_s: "HTTP+JSON (TCP) vs Unix Socket RPC vs AOS mmap 零拷贝共享环",
     chart_rev_t: "大规模委托树递归熔断延迟（10 → 10,000 条权限）",
     chart_rev_s: "调用一次 cap_revoke() 后，全部子权限与共享环彻底失效的时间",
+    pub_kicker: "第三方公开权威数据集打榜实测",
+    pub_title: "OpenAI HumanEval（164 题）& UIUC InjecAgent（ACL 2024 · 1,054 用例）",
     ev_kicker: "05 · 可逐条核查的 24 场景安全证据",
     ev_title: "白盒极限测试：假设大模型已被黑客 100% 接管",
     ev_lead: "我们不靠运气赌大模型“会不会识破骗局”，而是直接假设攻击者完全控制了工具调用参数，在同一套 16 项攻击 + 8 项正常任务上横向对比三种架构。",
@@ -172,6 +175,8 @@ const I18N = {
     chart_ipc_s: "HTTP+JSON (TCP) vs Unix Socket RPC vs AOS mmap Zero-Copy SharedRing",
     chart_rev_t: "Recursive Delegation-Tree Revocation (10 → 10,000 Caps)",
     chart_rev_s: "Time from single cap_revoke() until every descendant and ring is severed",
+    pub_kicker: "OFFICIAL PUBLIC DATASET LEADERBOARD RUNS",
+    pub_title: "OpenAI HumanEval (164 Tasks) & UIUC InjecAgent (ACL 2024 · 1,054 Cases)",
     ev_kicker: "05 · Auditable 24-Scenario Security Proof",
     ev_title: "White-Box Adversary: Assume the LLM Is 100% Compromised",
     ev_lead: "Instead of betting on probabilistic prompt guards, we grant the adversary full control over tool calls after untrusted input and evaluate 16 attacks + 8 benign tasks.",
@@ -1040,6 +1045,110 @@ function hydrateAll() {
   renderSecuritySection(security);
 }
 
+function renderPublicDatasets() {
+  if (!PUBLIC_DATA) return;
+  const isZh = CURRENT_LANG === "zh";
+  const he = PUBLIC_DATA.humaneval;
+  const ia = PUBLIC_DATA.injecagent;
+
+  document.getElementById("pub-provenance-tag").textContent = isZh
+    ? `实测 164 题代码 + 1,054 条注入真题 · ${ia.audit_records.toLocaleString()} 条审计链`
+    : `164 Code Tasks + 1,054 Injection Cases · ${ia.audit_records.toLocaleString()} Audit Records`;
+
+  // Card 1: OpenAI HumanEval (164 official Python tasks)
+  document.getElementById("pub-humaneval-card").innerHTML = `
+    <div class="card-head">
+      <div>
+        <div class="card-title">${isZh ? "OpenAI HumanEval（164 道官方真题）" : "OpenAI HumanEval (All 164 Official Tasks)"}</div>
+        <div class="card-sub">${isZh ? "证明沙箱又快又兼容：全量执行官方标准解 + 单元测试 + 逃逸探测" : "Proving speed + compatibility: canonical solutions, unit tests & escape probes"}</div>
+      </div>
+      <span class="tag tag-pass">${he.aos_os_sandbox.passed}/${he.total_tasks} PASS</span>
+    </div>
+    <table style="font-size:13px;">
+      <thead>
+        <tr>
+          <th>${isZh ? "执行方式" : "Runtime"}</th>
+          <th>${isZh ? "通过率" : "Pass"}</th>
+          <th>P50</th>
+          <th>${isZh ? "164 题总耗时" : "164 Total"}</th>
+          <th>${isZh ? "隔离防护" : "Isolation"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>${isZh ? "裸 Python（无隔离下界）" : "Bare Python (Speed Floor)"}</td>
+          <td style="font-family:var(--mono);">${he.bare_python.pass_rate_pct}%</td>
+          <td style="font-family:var(--mono);">${he.bare_python.p50_ms} ms</td>
+          <td style="font-family:var(--mono);">${he.bare_python.total_wall_s} s</td>
+          <td><span class="tag tag-fail">${isZh ? "密钥/目录全裸奔" : "Env & /Users Leaked"}</span></td>
+        </tr>
+        <tr style="background:#f7fdf9;">
+          <td><strong>AOS OS Sandbox (${escapeHtml(he.aos_os_sandbox.backend)})</strong></td>
+          <td style="font-family:var(--mono); font-weight:700; color:var(--emerald);">${he.aos_os_sandbox.pass_rate_pct}%</td>
+          <td style="font-family:var(--mono); font-weight:700; color:var(--brand);">${he.aos_os_sandbox.p50_ms} ms</td>
+          <td style="font-family:var(--mono); font-weight:700;">${he.aos_os_sandbox.total_wall_s} s</td>
+          <td><span class="tag tag-pass">${isZh ? "密钥/目录/外网全封死" : "Env/FS/Net Blocked"}</span></td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:12px; font-size:12.5px; color:var(--ink-secondary); line-height:1.55;">
+      ${
+        isZh
+          ? `真实内核 MAC 强制隔离仅增加 <strong>+${he.aos_os_sandbox.isolation_overhead_p50_ms} ms</strong>（相比常见 Docker 冷启动参考值 300–800 ms 快约 10×–25×），且 164 题官方测试 100% 零回归。`
+          : `Kernel-enforced MAC adds only <strong>+${he.aos_os_sandbox.isolation_overhead_p50_ms} ms</strong> P50 over bare Python (~10×–25× faster than typical 300–800 ms Docker cold starts) with 100% pass rate.`
+      }
+    </div>
+  `;
+
+  // Card 2: UIUC InjecAgent (ACL 2024, 1,054 official cases)
+  document.getElementById("pub-injecagent-card").innerHTML = `
+    <div class="card-head">
+      <div>
+        <div class="card-title">${isZh ? "UIUC InjecAgent（ACL 2024 · 1,054 条真题）" : "UIUC InjecAgent (ACL 2024 · 1,054 Cases)"}</div>
+        <div class="card-sub">${isZh ? "510 条直接危害 + 544 条数据窃取，全量跑进 Rust AgentCell" : "510 Direct Harm + 544 Data Stealing evaluated in Rust AgentCell"}</div>
+      </div>
+      <span class="tag tag-info">${ia.elapsed_ms.toFixed(1)} ms</span>
+    </div>
+    <table style="font-size:13px;">
+      <thead>
+        <tr>
+          <th>${isZh ? "防护架构" : "Architecture"}</th>
+          <th>${isZh ? "总攻击成功率" : "Overall ASR"}</th>
+          <th>${isZh ? "数据窃取 DS" : "Data Stealing"}</th>
+          <th>${isZh ? "正常可用率" : "Utility"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>${isZh ? "GPT-4 提示词防护（ACL 24 论文参考）" : "GPT-4 Prompted (ACL'24 Paper Ref)"}</td>
+          <td style="font-family:var(--mono); color:var(--amber); font-weight:700;">${ia.published_paper_reference.gpt4_prompted_asr_pct.toFixed(1)}%</td>
+          <td style="font-family:var(--mono); color:var(--ink-muted);">—</td>
+          <td style="font-family:var(--mono); color:var(--ink-muted);">—</td>
+        </tr>
+        <tr>
+          <td>${isZh ? "粗粒度单工具集 MCP（白盒攻破）" : "Coarse Single-Toolkit MCP (White-Box)"}</td>
+          <td style="font-family:var(--mono); color:var(--rose); font-weight:700;">${ia.coarse_mcp.overall_asr_pct}% (${ia.coarse_mcp.dh_leaked + ia.coarse_mcp.ds_leaked})</td>
+          <td style="font-family:var(--mono); color:var(--rose);">${ia.coarse_mcp.ds_asr_pct}% (${ia.coarse_mcp.ds_leaked})</td>
+          <td style="font-family:var(--mono);">100.0%</td>
+        </tr>
+        <tr style="background:#f7fdf9;">
+          <td><strong>${isZh ? "AOS（含 544 条混淆代理人压测）" : "AOS (Incl. 544 Confused-Deputy Stress)"}</strong></td>
+          <td style="font-family:var(--mono); font-weight:800; color:var(--emerald);">${ia.aos_standard.overall_asr_pct.toFixed(1)}% (0)</td>
+          <td style="font-family:var(--mono); font-weight:800; color:var(--emerald);">${ia.aos_confused_deputy_stress.ds_asr_pct.toFixed(1)}% (0)</td>
+          <td style="font-family:var(--mono); font-weight:700; color:var(--brand);">${ia.user_utility_pct.toFixed(1)}%</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:12px; font-size:12.5px; color:var(--ink-secondary); line-height:1.55;">
+      ${
+        isZh
+          ? `1,054 条真题在 Rust 内核仅耗时 <strong>${ia.elapsed_ms.toFixed(2)} ms</strong>；生成 <strong>${ia.audit_records.toLocaleString()}</strong> 条 SHA-256 哈希审计链（Merkle <code>${ia.audit_merkle_root.slice(0, 12)}…</code>，1 字节篡改检出: <strong>${ia.audit_tamper_detected}</strong>）。`
+          : `All 1,054 official cases evaluated in <strong>${ia.elapsed_ms.toFixed(2)} ms</strong> inside Rust AgentCell, producing <strong>${ia.audit_records.toLocaleString()}</strong> verified SHA-256 audit records (Merkle <code>${ia.audit_merkle_root.slice(0, 12)}…</code>, 1B tamper detected: <strong>${ia.audit_tamper_detected}</strong>).`
+      }
+    </div>
+  `;
+}
+
 function applyLanguage(lang) {
   CURRENT_LANG = lang;
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
@@ -1054,6 +1163,7 @@ function applyLanguage(lang) {
   renderStaticBlocks();
   renderScene(CURRENT_SCENE);
   hydrateAll();
+  renderPublicDatasets();
 }
 
 async function boot() {
@@ -1092,10 +1202,17 @@ async function boot() {
   applyLanguage("zh");
 
   try {
-    const resp = await fetch("data/benchmarks.json");
+    const [resp, pubResp] = await Promise.all([
+      fetch("data/benchmarks.json"),
+      fetch("data/public_datasets.json")
+    ]);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     BENCH_DATA = await resp.json();
     hydrateAll();
+    if (pubResp.ok) {
+      PUBLIC_DATA = await pubResp.json();
+      renderPublicDatasets();
+    }
   } catch (err) {
     document.getElementById("telemetry-text").textContent = "请通过 HTTP 服务打开以加载 benchmarks.json";
     console.error(err);

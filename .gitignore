@@ -6,4 +6,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 /benchmarks/results/*.tmp
+/benchmarks/datasets/
 /tmp/

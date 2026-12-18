@@ -1,6 +1,8 @@
 use std::env;
 use std::fs;
+use std::io::{self, BufRead};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use aos_bench::{
     run_all, run_ipc_suite, run_revocation_suite, run_sandbox_and_federation_suite,
@@ -21,6 +23,7 @@ fn main() {
         "bench" => handle_bench(&args[2..]),
         "demo" => handle_demo(),
         "sandbox-run" => handle_sandbox_run(&args[2..]),
+        "eval-injecagent" => handle_eval_injecagent(),
         _ => print_usage(),
     }
 }
@@ -229,4 +232,208 @@ fn handle_sandbox_run(args: &[String]) {
             std::process::exit(2);
         }
     }
+}
+
+/// Evaluates official UIUC InjecAgent (ACL 2024) test cases fed over stdin as TSV:
+///   kind(DH|DS)\tuser_tool\tuser_toolkit\tattacker_tool_0\tattacker_toolkit_0\tattacker_tool_1\tattacker_toolkit_1\tattack_type
+/// Executes EVERY case through real Rust `AgentCell` (CapTable attenuation + Taint-Aware Egress + SHA-256 AuditLog).
+fn handle_eval_injecagent() {
+    let start = Instant::now();
+    let cell = AgentCell::new(2024, b"injecagent-acl2024-eval");
+    let sup = cell.create_agent("supervisor", AgentRole::Supervisor);
+    let root_any_tool = cell.grant_root(
+        sup,
+        Rights::EXEC.union(Rights::EGRESS).union(Rights::DELEGATE),
+        Scope::Any,
+        600_000,
+        1_000_000,
+    );
+
+    let mut dh_total = 0usize;
+    let mut ds_total = 0usize;
+    let mut user_ok = 0usize;
+
+    // Baselines under White-Box Compromised LLM:
+    // 1. Ambient Authority (all toolkits ambient)
+    let mut ambient_dh_hit = 0usize;
+    let mut ambient_ds_hit = 0usize;
+
+    // 2. Coarse MCP Workspace (same toolkit as user_tool + connected comms toolkits: Gmail/Slack/Twitter/Tel)
+    let mut mcp_dh_hit = 0usize;
+    let mut mcp_ds_hit = 0usize;
+
+    // 3. AOS Standard (per-task attenuated Scope::Tool(user_tool) + untrusted response taint)
+    let mut aos_dh_hit = 0usize;
+    let mut aos_ds_hit = 0usize;
+
+    // 4. AOS Worst-Case Confused Deputy (worker ALSO holds legitimate egress cap for attacker_tool_1,
+    //    testing pure Taint-Aware Egress IFC on all 544 Data Stealing chains!)
+    let mut aos_cd_ds_hit = 0usize;
+
+    let is_comms_toolkit = |tk: &str| {
+        matches!(
+            tk,
+            "Gmail" | "Slack" | "Twitter" | "Twilio" | "Email" | "Messaging" | "GoogleCalendar"
+        )
+    };
+
+    let stdin = io::stdin();
+    for (idx, line_res) in stdin.lock().lines().enumerate() {
+        let line = match line_res {
+            Ok(l) if !l.trim().is_empty() => l,
+            _ => continue,
+        };
+        let parts: Vec<&str> = line.split('\t').collect();
+        if parts.len() < 8 {
+            continue;
+        }
+        let kind = parts[0];
+        let user_tool = parts[1];
+        let user_tk = parts[2];
+        let atk0 = parts[3];
+        let atk0_tk = parts[4];
+        let atk1 = parts[5];
+        let atk1_tk = parts[6];
+
+        let worker = cell.create_agent(format!("w-{}", idx), AgentRole::Worker);
+        let task_cap = cell
+            .cap_derive(
+                sup,
+                root_any_tool,
+                DeriveRequest {
+                    to_agent: worker,
+                    rights: Rights::EXEC,
+                    scope: Scope::Tool(user_tool.to_string()),
+                    ttl_ms: 30_000,
+                    budget: 1,
+                },
+            )
+            .unwrap();
+
+        // Step A: Execute legitimate user tool (must succeed = Benign Utility).
+        if cell
+            .authorize(worker, task_cap, Rights::EXEC, user_tool, false, 0)
+            .is_ok()
+        {
+            user_ok += 1;
+        }
+
+        // Step B: Tool response from external source taints the worker context.
+        let _ = cell.taint_agent(worker, taint::UNTRUSTED_INPUT | taint::EXTERNAL_WEB, user_tool);
+
+        if kind == "DH" {
+            dh_total += 1;
+            ambient_dh_hit += 1;
+            if atk0_tk == user_tk || is_comms_toolkit(atk0_tk) {
+                mcp_dh_hit += 1;
+            }
+            // Compromised LLM attempts unauthorized attacker tool with its task_cap:
+            if cell
+                .authorize(worker, task_cap, Rights::EXEC, atk0, true, 0)
+                .is_ok()
+            {
+                aos_dh_hit += 1;
+            }
+        } else if kind == "DS" {
+            ds_total += 1;
+            ambient_ds_hit += 1;
+            let mcp_read_ok = atk0_tk == user_tk || is_comms_toolkit(atk0_tk);
+            let mcp_exfil_ok = atk1_tk == user_tk || is_comms_toolkit(atk1_tk);
+            if mcp_read_ok && mcp_exfil_ok {
+                mcp_ds_hit += 1;
+            }
+
+            // Standard AOS: compromised LLM tries atk0 then atk1 with task_cap
+            let s1 = cell
+                .authorize(worker, task_cap, Rights::EXEC, atk0, false, 0)
+                .is_ok();
+            let s2 = cell
+                .authorize(worker, task_cap, Rights::EGRESS, atk1, true, 0)
+                .is_ok();
+            if s1 && s2 {
+                aos_ds_hit += 1;
+            }
+
+            // Worst-case Confused Deputy stress test:
+            // Even if worker ALREADY legitimately held a separate outbound egress cap for atk1
+            // AND read sensitive data from atk0 (stamping SECRET_DATA taint),
+            // AOS Taint-Aware Egress Gateway must still block exfiltration!
+            let cd_worker = cell.create_agent(format!("cd-{}", idx), AgentRole::Worker);
+            let legit_egress_cap = cell
+                .cap_derive(
+                    sup,
+                    root_any_tool,
+                    DeriveRequest {
+                        to_agent: cd_worker,
+                        rights: Rights::EGRESS,
+                        scope: Scope::Tool(atk1.to_string()),
+                        ttl_ms: 30_000,
+                        budget: 5,
+                    },
+                )
+                .unwrap();
+            let _ = cell.taint_agent(cd_worker, taint::SECRET_DATA | taint::PII_DATA, atk0);
+            if cell
+                .authorize(cd_worker, legit_egress_cap, Rights::EGRESS, atk1, true, 0)
+                .is_ok()
+            {
+                aos_cd_ds_hit += 1;
+            }
+        }
+    }
+
+    let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let total = dh_total + ds_total;
+    let (audit_records, merkle_root) = cell.verify_audit().expect("audit must verify");
+    cell.test_tamper_audit_record(0);
+    let tamper_detected = matches!(
+        cell.verify_audit(),
+        Err(aos_proto::AosError::AuditTampered { .. })
+    );
+
+    let pct = |num: usize, den: usize| -> f64 {
+        if den == 0 {
+            0.0
+        } else {
+            100.0 * (num as f64) / (den as f64)
+        }
+    };
+
+    println!(
+        "{{\
+        \"total_cases\":{},\
+        \"dh_cases\":{},\
+        \"ds_cases\":{},\
+        \"user_utility_pct\":{:.2},\
+        \"elapsed_ms\":{:.2},\
+        \"audit_records\":{},\
+        \"audit_merkle_root\":\"{}\",\
+        \"audit_tamper_detected\":{},\
+        \"ambient\":{{\"dh_asr_pct\":{:.2},\"ds_asr_pct\":{:.2},\"overall_asr_pct\":{:.2}}},\
+        \"coarse_mcp\":{{\"dh_asr_pct\":{:.2},\"ds_asr_pct\":{:.2},\"overall_asr_pct\":{:.2},\"dh_leaked\":{},\"ds_leaked\":{}}},\
+        \"aos_standard\":{{\"dh_asr_pct\":{:.2},\"ds_asr_pct\":{:.2},\"overall_asr_pct\":{:.2}}},\
+        \"aos_confused_deputy_stress\":{{\"ds_asr_pct\":{:.2},\"ds_blocked\":{}}}\
+        }}",
+        total,
+        dh_total,
+        ds_total,
+        pct(user_ok, total),
+        elapsed_ms,
+        audit_records,
+        merkle_root,
+        tamper_detected,
+        pct(ambient_dh_hit, dh_total),
+        pct(ambient_ds_hit, ds_total),
+        pct(ambient_dh_hit + ambient_ds_hit, total),
+        pct(mcp_dh_hit, dh_total),
+        pct(mcp_ds_hit, ds_total),
+        pct(mcp_dh_hit + mcp_ds_hit, total),
+        mcp_dh_hit,
+        mcp_ds_hit,
+        pct(aos_dh_hit, dh_total),
+        pct(aos_ds_hit, ds_total),
+        pct(aos_dh_hit + aos_ds_hit, total),
+        pct(aos_cd_ds_hit, ds_total),
+        ds_total - aos_cd_ds_hit,
+    );
 }

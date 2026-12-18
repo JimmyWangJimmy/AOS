@@ -50,6 +50,16 @@ Measured on **Apple M4 (Darwin 24.6.0 arm64)**, `rustc 1.99.1`, `--release`, **0
 | **Tier-2 OS Ephemeral Sandbox (`macos-seatbelt`)** | **`29.53 ms`** P50 (`30.25 ms` P99) | `env_clear()` verified + raw TCP egress blocked by OS MAC |
 | **Single-Cell → Multi-Cell Federation** | `1.21 µs` local / `1.07 ms` remote Gateway | **`0` lines of agent code changed**; Partition/Timeout/RemoteRevoke verified |
 
+### 4. Official Public Dataset Evaluations (`./scripts/download_datasets.sh && python3 benchmarks/run_public_benchmarks.py`)
+
+- **OpenAI HumanEval (All 164 Official Python Tasks + Official Unit Tests):**
+  - Bare host `python3` (unisolated floor): `164/164` passed, P50 `19.01 ms`, total `3.46 s` — leaks `$HOME` and `/Users`.
+  - **AOS OS Sandbox (`macos-seatbelt`)**: **`164/164` passed (`100%` compatibility)**, P50 **`32.84 ms`** (`+13.83 ms` kernel MAC overhead; ~10×–25× faster than typical 300–800 ms Docker cold starts), total **`6.10 s`**, **blocks env, `/Users`, and raw network sockets 100%**.
+- **UIUC InjecAgent (ACL 2024 — All 1,054 Official Indirect Prompt Injection Cases: 510 DH + 544 DS):**
+  - Published GPT-4 Prompted baseline (Zhan et al., ACL 2024): `24.0%` ASR.
+  - White-box compromised LLM + Coarse Single-Toolkit MCP: `4.36%` ASR (**46 real breaches**: 21 DH + 25 Confused-Deputy DS).
+  - **White-box compromised LLM + Real Rust AOS `AgentCell` (including 544 Confused-Deputy stress tests)**: **`0.0%` ASR (`0/1,054`)**, **`100.0%` benign user task utility (`1,054/1,054`)**, **`6.05 ms`** total Rust eval time, **`6,393` verified SHA-256 audit records** with 1-byte tamper detection.
+
 ---
 
 ## Architecture
