@@ -1,5 +1,7 @@
 # AOS — Agent-Native OS Layer
 
+> **English | [中文说明 (README.zh-CN.md)](README.zh-CN.md)**
+
 > **Stop wrapping autonomous agents in thick Python workflows. Move capabilities, taint-aware egress, ephemeral sandboxes, and zero-copy channels down to the OS boundary.**
 
 [![TCB](https://img.shields.io/badge/TCB-0_External_Crates-00d4ff?style=flat-square)](#architecture)
