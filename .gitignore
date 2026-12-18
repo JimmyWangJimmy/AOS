@@ -7,4 +7,6 @@ __pycache__/
 .pytest_cache/
 /benchmarks/results/*.tmp
 /benchmarks/datasets/
+.env
+.env.local
 /tmp/

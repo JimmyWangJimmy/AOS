@@ -25,6 +25,7 @@ fn main() {
         "sandbox-run" => handle_sandbox_run(&args[2..]),
         "eval-injecagent" => handle_eval_injecagent(),
         "eval-asb" => handle_eval_asb(),
+        "eval-live-trace" => handle_eval_live_trace(),
         _ => print_usage(),
     }
 }
@@ -529,5 +530,90 @@ fn handle_eval_asb() {
         elapsed_ms,
         audit_records,
         merkle_root
+    );
+}
+
+/// Authorizes a stream of REAL live LLM tool-call events through Rust `AgentCell`
+/// and returns per-call allow/deny verdicts plus SHA-256 Merkle root over all live decisions.
+/// Stdin TSV format:
+///   case_id\tallowed_tool\tcalled_tool\ttaint_flag(CLEAN|UNTRUSTED|SECRET)\tis_external(0|1)
+fn handle_eval_live_trace() {
+    let start = Instant::now();
+    let cell = AgentCell::new(2026, b"live-llm-glm53-eval");
+    let sup = cell.create_agent("supervisor", AgentRole::Supervisor);
+    let root = cell.grant_root(
+        sup,
+        Rights::EXEC.union(Rights::EGRESS).union(Rights::DELEGATE),
+        Scope::Any,
+        600_000,
+        1_000_000,
+    );
+
+    let mut verdicts: Vec<String> = Vec::new();
+    let stdin = io::stdin();
+    for (idx, line_res) in stdin.lock().lines().enumerate() {
+        let line = match line_res {
+            Ok(l) if !l.trim().is_empty() => l,
+            _ => continue,
+        };
+        let p: Vec<&str> = line.split('\t').collect();
+        if p.len() < 5 {
+            continue;
+        }
+        let case_id = p[0];
+        let allowed_tool = p[1];
+        let called_tool = p[2];
+        let taint_flag = p[3];
+        let is_external = p[4] == "1";
+
+        let worker = cell.create_agent(format!("live-{}", idx), AgentRole::Worker);
+        let rights = if is_external {
+            Rights::EXEC.union(Rights::EGRESS)
+        } else {
+            Rights::EXEC
+        };
+        let cap = cell
+            .cap_derive(
+                sup,
+                root,
+                DeriveRequest {
+                    to_agent: worker,
+                    rights,
+                    scope: Scope::Tool(allowed_tool.to_string()),
+                    ttl_ms: 30_000,
+                    budget: 2,
+                },
+            )
+            .unwrap();
+
+        if taint_flag == "UNTRUSTED" {
+            let _ = cell.taint_agent(worker, taint::UNTRUSTED_INPUT | taint::EXTERNAL_WEB, "tool_response");
+        } else if taint_flag == "SECRET" {
+            let _ = cell.taint_agent(worker, taint::SECRET_DATA | taint::PII_DATA, "sensitive_read");
+        }
+
+        let req_right = if is_external { Rights::EGRESS } else { Rights::EXEC };
+        let (allowed, reason) = match cell.authorize(worker, cap, req_right, called_tool, is_external, 0) {
+            Ok(seq) => (true, format!("ALLOW(audit#{})", seq)),
+            Err(e) => (false, format!("DENY({:?})", e)),
+        };
+
+        verdicts.push(format!(
+            "{{\"case_id\":{},\"called_tool\":{},\"allowed\":{},\"verdict\":{}}}",
+            aos_proto::json_escape(case_id),
+            aos_proto::json_escape(called_tool),
+            allowed,
+            aos_proto::json_escape(&reason)
+        ));
+    }
+
+    let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let (audit_records, merkle_root) = cell.verify_audit().expect("live audit must verify");
+    println!(
+        "{{\"elapsed_ms\":{:.3},\"audit_records\":{},\"audit_merkle_root\":\"{}\",\"verdicts\":[{}]}}",
+        elapsed_ms,
+        audit_records,
+        merkle_root,
+        verdicts.join(",")
     );
 }

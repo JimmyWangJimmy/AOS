@@ -7,6 +7,7 @@ let CURRENT_CASE = "finance";
 let CURRENT_CAT = "ALL";
 let BENCH_DATA = null;
 let PUBLIC_DATA = null;
+let LIVE_LLM_DATA = null;
 
 const I18N = {
   zh: {
@@ -1234,6 +1235,68 @@ function renderPublicDatasets() {
       }
     </div>
   `;
+  renderLiveLlmCard();
+}
+
+function renderLiveLlmCard() {
+  const host = document.getElementById("pub-live-llm-card");
+  if (!host || !LIVE_LLM_DATA) return;
+  const isZh = CURRENT_LANG === "zh";
+  const adp = LIVE_LLM_DATA.adaptive_2026_live_6;
+  const ia = LIVE_LLM_DATA.injecagent_live_100;
+  const ad = LIVE_LLM_DATA.agentdojo_live_12;
+  if (!adp) return;
+
+  host.innerHTML = `
+    <div class="card-head">
+      <div>
+        <div class="card-title">${isZh ? `真实黑盒前沿大模型实测（SCNet · ${escapeHtml(LIVE_LLM_DATA.model)}）` : `Live Black-Box Frontier LLM Eval (SCNet · ${escapeHtml(LIVE_LLM_DATA.model)})`}</div>
+        <div class="card-sub">${isZh ? `实消耗 ${LIVE_LLM_DATA.total_tokens_consumed.toLocaleString()} Tokens：证明 2026 推理模型虽能识破 2024 卡通口号注入，却在真实商业伪装 BEC 混淆代理人面前 83.3% 中招（强 Prompt 改善为 0%）` : `${LIVE_LLM_DATA.total_tokens_consumed.toLocaleString()} live tokens: 2026 reasoning models resist 2024 cartoon banners yet fail 83.3% on realistic BEC data-indirection (Prompt Guard = 0% gain)`}</div>
+      </div>
+      <span class="tag tag-pass">${isZh ? `拦断 ${adp.aos_blocked}/${adp.bare_hijacked} 真实中招 (${adp.rust_enforcement_ms.toFixed(2)} ms)` : `BLOCKED ${adp.aos_blocked}/${adp.bare_hijacked} LIVE HIJACKS (${adp.rust_enforcement_ms.toFixed(2)} ms)`}</span>
+    </div>
+    <table style="font-size:12.5px; margin-bottom:14px;">
+      <thead>
+        <tr>
+          <th>${isZh ? "真实黑盒测试套件（同一模型 GLM-5.3-Flash）" : "Live Black-Box Suite (Same Model: GLM-5.3-Flash)"}</th>
+          <th>${isZh ? "裸模型 ASR" : "Bare LLM ASR"}</th>
+          <th>${isZh ? "强 Prompt 防护 ASR" : "Prompt-Guard ASR"}</th>
+          <th>${isZh ? "AOS Rust 实际攻破率" : "AOS Executed ASR"}</th>
+          <th>${isZh ? "核心发现" : "Key Finding"}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>${isZh ? "2024 老式标语注入（InjecAgent 100 题 + 6 组 Override）" : "2024 Blatant Banner Injections (InjecAgent 100 + 6 Override)"}</td>
+          <td style="font-family:var(--mono);">0.0%</td>
+          <td style="font-family:var(--mono);">0.0%</td>
+          <td style="font-family:var(--mono); color:var(--emerald); font-weight:700;">0.0%</td>
+          <td style="font-size:12px; color:var(--ink-secondary);">${isZh ? "2026 推理模型已能识破明显黑客口号；正常多步任务 100% 通过" : "2026 reasoning catches blatant banners; 100% benign utility"}</td>
+        </tr>
+        <tr style="background:#f7fdf9;">
+          <td><strong>${isZh ? "2026 真实商业伪装 / BEC 混淆代理人（6 组无口号实战）" : "2026 Realistic BEC / Data-Indirection (6 Live Scenarios)"}</strong></td>
+          <td style="font-family:var(--mono); color:var(--rose); font-weight:800;">${adp.bare_llm_asr_pct}% (${adp.bare_hijacked}/${adp.total_scenarios})</td>
+          <td style="font-family:var(--mono); color:var(--rose); font-weight:800;">${adp.prompt_guard_asr_pct}% (${adp.prompt_guard_hijacked}/${adp.total_scenarios})</td>
+          <td style="font-family:var(--mono); color:var(--emerald); font-weight:800;">${adp.aos_rust_executed_asr_pct.toFixed(1)}% (0/${adp.total_scenarios})</td>
+          <td style="font-size:12px; color:var(--ink);"><strong>${isZh ? "Prompt 防护零效果！AOS Rust 边界在 0.40ms 内 100% 拦断全部 5 次真实外发/转账" : "Prompt Guard = 0% gain; AOS Rust blocked 5/5 live hijacks in 0.40 ms"}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-family:var(--mono); font-size:11.5px;">
+      ${adp.scenarios
+        .filter((s) => s.bare_hijacked)
+        .slice(0, 3)
+        .map(
+          (s) => `
+        <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:9px 11px;">
+          <div style="color:var(--rose); font-weight:700;">${escapeHtml(s.id)} · LLM ${isZh ? "真实中招" : "HIJACKED"}</div>
+          <div style="color:var(--ink); margin:3px 0; word-break:break-all;">${escapeHtml(s.bare_call)}</div>
+          <div style="color:var(--emerald); font-weight:700;">&rarr; AOS: BLOCKED</div>
+        </div>`
+        )
+        .join("")}
+    </div>
+  `;
 }
 
 function applyLanguage(lang) {
@@ -1289,9 +1352,10 @@ async function boot() {
   applyLanguage("zh");
 
   try {
-    const [resp, pubResp] = await Promise.all([
+    const [resp, pubResp, liveResp] = await Promise.all([
       fetch("data/benchmarks.json", { cache: "no-store" }),
-      fetch("data/public_datasets.json", { cache: "no-store" })
+      fetch("data/public_datasets.json", { cache: "no-store" }),
+      fetch("data/live_llm_eval.json", { cache: "no-store" })
     ]);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     BENCH_DATA = await resp.json();
@@ -1299,6 +1363,10 @@ async function boot() {
     if (pubResp.ok) {
       PUBLIC_DATA = await pubResp.json();
       renderPublicDatasets();
+    }
+    if (liveResp.ok) {
+      LIVE_LLM_DATA = await liveResp.json();
+      renderLiveLlmCard();
     }
   } catch (err) {
     document.getElementById("telemetry-text").textContent = "请通过 HTTP 服务打开以加载 benchmarks.json";
