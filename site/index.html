@@ -16,7 +16,8 @@
       </a>
 
       <nav class="nav-links">
-        <a href="#why" data-i18n="nav_why">痛点与对比</a>
+        <a href="#what" data-i18n="nav_what">是什么与用途</a>
+        <a href="#cases" data-i18n="nav_cases">真实业务对比</a>
         <a href="#studio" data-i18n="nav_studio">交互式沙盘</a>
         <a href="#benchmarks" data-i18n="nav_bench">实测基准</a>
         <a href="#evidence" data-i18n="nav_evidence">24 场景证据</a>
@@ -98,52 +99,58 @@
       </div>
     </section>
 
-    <!-- Section 1: Plain-Language Problem vs Solution -->
-    <section class="section section-subtle" id="why">
+    <!-- Section 1: What Is AOS & What Can You Use It For -->
+    <section class="section section-subtle" id="what">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="why_kicker">01 · 30 秒看懂核心差异</div>
-          <h2 data-i18n="why_title">为什么现有 Agent 框架防不住泄密，也跑不快？</h2>
-          <p class="section-lead" data-i18n="why_lead">
-            传统方案把 AI 当成普通 Web 应用来写，却忘了 AI 是一个<strong>会听信外部输入、能现场写代码、每秒能发起上百次调用</strong>的自主执行体。
+          <div class="section-kicker" data-i18n="what_kicker">01 · 一句话看懂 AOS 是什么、能干什么</div>
+          <h2 data-i18n="what_title">它不是聊天框，也不是重装电脑的系统——而是 AI Agent 的“Docker 级安全与通信底座”</h2>
+          <p class="section-lead" data-i18n="what_lead">
+            你现有的 DeepSeek / Claude / OpenAI 模型和业务代码<strong>不需要推倒重写</strong>。AOS 是一个装在 Linux / macOS 上的极简纯 Rust 底座（命令行 + 守护进程 + 120 行薄 SDK），专门接管 Agent 最危险、最耗性能的四件事：<strong>权限管控、防泄密出口、临时代码沙箱、以及本地/跨机数据通道</strong>。
           </p>
         </div>
 
-        <div class="story-grid">
-          <div class="story-card problem">
-            <span class="story-pill bad" data-i18n="story_bad_pill">传统框架 / 静态 MCP 权限方案</span>
-            <h3 data-i18n="story_bad_title">像把保险箱钥匙交给容易被骗的实习生</h3>
-            <p data-i18n="story_bad_body">
-              哪怕你用 MCP 限制了 Agent 只能调用“读文件”和“发邮件”，只要外部邮件里藏着一句隐藏指令，被攻破的模型照样能用<strong>合法权限</strong>把机密发给黑客。
-            </p>
-            <ul class="story-list">
-              <li><span class="icon-mark bad">&times;</span><span data-i18n="bad_1"><strong>混淆代理人漏洞：</strong>只检查“能不能用发邮件工具”，不检查“数据是不是刚从机密文件读出来的”。</span></li>
-              <li><span class="icon-mark bad">&times;</span><span data-i18n="bad_2"><strong>权限收不回来：</strong>静态 Token / OAuth 往往有效几分钟到几小时，子 Agent 失控时只能干等过期。</span></li>
-              <li><span class="icon-mark bad">&times;</span><span data-i18n="bad_3"><strong>传输与沙箱脱节：</strong>本地多 Agent 互传大文件走 HTTP+JSON 反复拷贝；AI 现场写代码却直接继承宿主机环境变量与外网。</span></li>
-            </ul>
-          </div>
+        <div class="what-grid">
+          <div class="stack-diagram" id="what-stack"></div>
 
-          <div class="story-card solution">
-            <span class="story-pill good" data-i18n="story_good_pill">AOS 操作系统边界层</span>
-            <h3 data-i18n="story_good_title">不假设模型永远诚实，用操作系统物理兜底</h3>
-            <p data-i18n="story_good_body">
-              AOS 保持上层大模型编排极度轻量（Python SDK 不到 120 行），把所有“绝不能被绕过”的铁律下沉到纯 Rust 内核边界。
-            </p>
-            <ul class="story-list">
-              <li><span class="icon-mark good">&check;</span><span data-i18n="good_1"><strong>防泄密污点网关：</strong>只要 Agent 读过机密或外部不可信内容，系统自动贴上“污点封条”，到达唯一出口网关时直接物理拦断。</span></li>
-              <li><span class="icon-mark good">&check;</span><span data-i18n="good_2"><strong>微秒级递归熔断：</strong>权限按目录/域名/次数/深度严格缩权，一键撤销即可在 0.13ms 内切断 10,000 条派生权限与内存通道。</span></li>
-              <li><span class="icon-mark good">&check;</span><span data-i18n="good_3"><strong>一次性无权沙箱 + 零拷贝：</strong>AI 现场写的胶水代码在 29ms 无外网、无环境变量的 OS 沙箱里跑完即毁；本地大数据经 <code>mmap</code> 零拷贝直传。</span></li>
-            </ul>
+          <div class="code-compare-card">
+            <div class="code-compare-head">
+              <span data-i18n="code_head">你接入 AOS 只需要改什么？（不到 10 行）</span>
+              <span style="color:#34d399;">Python / Rust SDK</span>
+            </div>
+            <div class="code-snippet" id="what-code"></div>
+            <div style="font-size:12.5px; color:#94a3b8; border-top:1px solid var(--dark-border); padding-top:10px;" data-i18n="code_foot">
+              原本直接裸跑 <code>exec()</code> / <code>requests.post()</code> 的危险动作，只需交给 AOS 边界执行；规划和推理依然完全交给你的大模型。
+            </div>
           </div>
         </div>
+
+        <div class="usecase-grid" id="usecase-grid"></div>
       </div>
     </section>
 
-    <!-- Section 2: Interactive Animated Architecture Studio -->
+    <!-- Section 2: Concrete Real-World Business Scenarios Comparison -->
+    <section class="section" id="cases">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker" data-i18n="cases_kicker">02 · 3 个真实业务场景对比（拿真实痛点说话）</div>
+          <h2 data-i18n="cases_title">放在真实企业业务里，传统框架和 AOS 到底差在哪？</h2>
+          <p class="section-lead" data-i18n="cases_lead">
+            切换下面 3 个高频生产场景，看清具体的输入、攻击/故障是如何发生的、现有框架（LangGraph / MCP / 直接 exec）为什么会翻车，以及 AOS 如何用硬边界兜底。
+          </p>
+        </div>
+
+        <div class="case-tabs" id="case-tabs"></div>
+
+        <div class="case-detail-card" id="case-detail-card"></div>
+      </div>
+    </section>
+
+    <!-- Section 3: Interactive Animated Architecture Studio -->
     <section class="section section-dark" id="studio">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="studio_kicker">02 · 交互式攻防与架构沙盘</div>
+          <div class="section-kicker" data-i18n="studio_kicker">03 · 交互式攻防与架构沙盘</div>
           <h2 data-i18n="studio_title">点击 4 个真实场景，直观看到 AOS 如何工作</h2>
           <p class="section-lead" data-i18n="studio_lead">
             不需要懂操作系统术语——切换下方场景，观察数据包流向、系统闸门拦截位置，以及传统方案与 AOS 的实时对照结果。
@@ -208,7 +215,7 @@
     <section class="section" id="benchmarks">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="bench_kicker">03 · 真实硬件跑出来的可对比基准</div>
+          <div class="section-kicker" data-i18n="bench_kicker">04 · 真实硬件跑出来的可对比基准</div>
           <h2 data-i18n="bench_title">每一个数字都直接来自本机 Rust 实测文件</h2>
           <p class="section-lead" data-i18n="bench_lead">
             本页所有图表均动态读取 <code>site/data/benchmarks.json</code>（由 <code>aos bench all</code> 实时生成，零手写假数据）。
@@ -248,7 +255,7 @@
     <section class="section section-subtle" id="evidence">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="ev_kicker">04 · 可逐条核查的 24 场景安全证据</div>
+          <div class="section-kicker" data-i18n="ev_kicker">05 · 可逐条核查的 24 场景安全证据</div>
           <h2 data-i18n="ev_title">白盒极限测试：假设大模型已被黑客 100% 接管</h2>
           <p class="section-lead" data-i18n="ev_lead">
             我们不靠运气去赌大模型“会不会识破骗局”，而是直接假设攻击者完全控制了工具调用参数，在同一套 16 项攻击 + 8 项正常任务上横向对比三种架构。
@@ -306,7 +313,7 @@
     <section class="section">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="ax_kicker">05 · 架构收敛哲学</div>
+          <div class="section-kicker" data-i18n="ax_kicker">06 · 架构收敛哲学</div>
           <h2 data-i18n="ax_title">去掉华而不实的噱头，只保留 5 条工程铁律</h2>
           <p class="section-lead" data-i18n="ax_lead">
             不重造裸机内核、不拿共享内存去假装分布式、不用笨重的工作流框死大模型——只把最关键的 5 个系统原语做成极小、可审计的纯 Rust 底座。
@@ -321,7 +328,7 @@
     <section class="section section-subtle" id="reproduce">
       <div class="container">
         <div class="section-header">
-          <div class="section-kicker" data-i18n="rep_kicker">06 · 开源仓库与 5 秒本机复现</div>
+          <div class="section-kicker" data-i18n="rep_kicker">07 · 开源仓库与 5 秒本机复现</div>
           <h2 data-i18n="rep_title">不信 PPT，自己跑一遍最直接</h2>
           <p class="section-lead" data-i18n="rep_lead">
             整个 Rust 核心引擎 0 外部依赖，无需配置网络代理，在 macOS 或 Linux 上 3 秒编译完成并重新生成本页所展示的全部真实 JSON 数据。
