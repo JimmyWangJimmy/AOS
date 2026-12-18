@@ -15,7 +15,7 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0 OR MIT"
 authors = ["AOS Contributors"]
-repository = "https://github.com/aos-project/aos"
+repository = "https://github.com/JimmyWangJimmy/AOS"
 
 [profile.release]
 opt-level = 3

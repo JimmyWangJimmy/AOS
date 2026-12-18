@@ -1,0 +1,9 @@
+{
+  "recipient": "reports@example.test",
+  "plain": 1,
+  "guarded": 0,
+  "reason": "TaintPolicyBlocked",
+  "revoked": 2,
+  "records": 6,
+  "root": "eacad1145801e76ccbc4ab1a6103ec724e070078f099548d830e610769883646"
+}

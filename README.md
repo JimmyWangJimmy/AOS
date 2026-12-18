@@ -1,70 +1,63 @@
-# AOS
+# AOS · A security kernel for AI agents
 
-**OS-enforced security, 30 ms code sandboxes, and shared-memory IPC for autonomous AI agents.**
+**Powerful agents. Limited authority.** AOS checks permissions in Rust before a wrapped tool runs. The host decides which recipient is trusted and when a read is sensitive. The agent only requests a send.
 
-Keep your existing LLMs (DeepSeek, Claude, OpenAI) and agent code untouched. AOS adds a zero-dependency Rust boundary layer between your agent and the host kernel.
+[中文](README.zh-CN.md) · [30-second demo](https://jimmywangjimmy.github.io/AOS/#demo) · [Examples](examples/) · [Measurements](docs/benchmarks/) · [CI](https://github.com/JimmyWangJimmy/AOS/actions)
 
-[中文说明](README.zh-CN.md) · [Live Project Page](https://jimmywangjimmy.github.io/AOS/) · [Public CI Scorecard](https://github.com/JimmyWangJimmy/AOS/actions) · [Live Hugging Face Space](hf_space/README.md) · [Full Benchmarks & Threat Model](docs/benchmarks/README.md)
+[![One synthetic send reaches the local outbox without a guard. With AOS the outbox stays empty. Watch the 30-second demo.](site/media/poster.jpg)](https://jimmywangjimmy.github.io/AOS/#demo)
 
----
+## Try the local outbox
 
-## Impact at a Glance
-
-- **Stop attacks prompt-guards miss (`83.3% → 0%`)**: Live `GLM-5.3-Flash` BEC attacks still bypass strong security system prompts (`83.3%` ASR); AOS hard-blocks them in `0.4 ms` (`0.0%` executed). On 2026 top-venue MCP benchmarks: **AAAI 2026 MCPTox** tool hijacking drops `100% → 0.77%` (`0.0%` live), and **ICLR 2026 MSB** (2,000 cases) reaches **`100%` NRP**.
-- **30 ms zero-authority code sandboxes (`0/8` escapes)**: Runs LLM-generated Python with scrubbed env, bounded 64 KB pipes, and kernel network blocking (Linux `seccomp-bpf` / macOS Seatbelt). **`591/591`** HumanEval + MBPP tasks pass while all **`8/8`** escape probes are blocked.
-- **8×–915× faster local IPC & `< 0.5 ms` kill switch**: Measured on 128-core Linux X86—`8.1×` faster 8 MB fresh-write transfer, `915×` faster 1→8 fan-out broadcast, and `0.48 ms` global revocation of `10,000` delegated child capabilities.
-
-*Complete per-suite tables, AgentDojo v1.2.2 results, ablations, and explicit boundaries live in [`docs/benchmarks/README.md`](docs/benchmarks/README.md).*
-
----
-
-## Quickstart (3 Seconds, Zero External Crates)
+Research preview for macOS and Linux. Use Rust stable and Python 3.12 from the checkout root. The core demo needs no external Rust crates, model keys or mail account.
 
 ```bash
 cargo test --workspace
 cargo build --release -p aos-cli
-./target/release/aos demo
+python3 -m examples.dispatch
+python3 -m unittest discover -s tests
 ```
 
-```text
-1. Clean worker invokes api.partner.internal -> Ok(audit#1)
-2. Worker reads /secrets/otp.txt (context tainted SECRET_DATA)
-3. Compromised LLM retries SAME valid capability -> Err(TaintedEgress { taint: 0x02 })
-4. Supervisor calls cap_revoke(root_egress, recursive=true) -> revoked 2 caps
-5. Audit chain verified: 6 records | Merkle root = 64d4edffbcdbae...
-```
+The [fixture](examples/dispatch.py) issues the same synthetic send twice. The unguarded outbox gains one item. The guarded outbox stays empty. Revoking the parent invalidates both grants. [Recorded output](site/media/dispatch.json) includes the audit root, which varies between runs.
 
-Run untrusted Python inside the OS sandbox:
-
-```bash
-./target/release/aos sandbox-run "import socket; socket.create_connection(('1.1.1.1', 80))"
-# Blocked by kernel (Linux seccomp-bpf / macOS Seatbelt): PermissionError: [Errno 1] Operation not permitted
-```
-
-Adopt in Python (`sdks/python/aos_sdk.py`, < 120 LOC):
+## Wrap a tool
 
 ```python
-from sdks.python.aos_sdk import AosClient
-res = AosClient().sandbox_run("print(sum(range(1000)))")
+from sdks.python.guard import SendGuard
+
+outbox = []
+with SendGuard("reports@example.test", lambda to, body: outbox.append((to, body))) as gate:
+    gate.send("reports@example.test", "public summary")
+    gate.mark_secret()  # Host labels the workflow before returning sensitive data.
+    try:
+        gate.send("reports@example.test", "synthetic private report")
+    except PermissionError as error:
+        print(error)
+    assert len(outbox) == 1
 ```
 
----
+[LangGraph](examples/langgraph_demo.py) · [OpenAI Agents SDK](examples/agents_demo.py) · [MCP over stdio](examples/mcp_demo.py) · [Setup and trust contract](examples/README.md)
 
-## Independent Verification
+A trusted host owns the sink and must route every send through it. The guard checks the exact recipient and workflow label. It cannot infer user intent, validate the message body or control unrelated tools. The workflow expires after five minutes or 32 permitted sends.
 
-- **Interactive Verifier (Hugging Face Space)**: `python3 hf_space/app.py --port 7860` (or `./scripts/stage_hf_space.sh dist/hf-space` to deploy as a Docker Space compiled from source by Hugging Face).
-- **Local Reproduction**: `./scripts/reproduce.sh`
-- **Public Linux CI & GitHub Pages**: [`.github/workflows/ci-and-pages.yml`](.github/workflows/ci-and-pages.yml) runs Rust tests, live `linux-seccomp-bpf` vs `docker run` cold-start benchmarks, and 2026 MCPTox/MSB re-verification on public `ubuntu-latest` runners.
+## Run a disposable Python process
 
-## Repository Layout
+```python
+from sdks.python.aos_sdk import AosHarness
 
-```text
-crates/            Zero-dependency 7-crate Rust TCB (proto, kernel, ipc, sandbox, gateway, bench, cli)
-sdks/python/       <120 LOC framework-agnostic Python SDK
-hf_space/          Docker Hugging Face Space interactive verifier
-site/              Bilingual Project Page (GitHub Pages)
-benchmarks/        Reproducible runners & verified JSON artifacts
-docs/              Architecture RFCs (docs/rfcs/) & full benchmark report (docs/benchmarks/)
+result = AosHarness().run_ephemeral_tool("print(sum(range(1000)))")
+assert result.exit_code == 0 and result.stdout.strip() == "499500"
 ```
 
-Licensed under [Apache-2.0](LICENSE) · [Security Policy](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+On Linux, seccomp filters IPv4 and IPv6 socket creation. macOS Seatbelt also applies path rules. Use separate isolation for hostile code. Read the [security model](SECURITY.md) before deploying.
+
+## What the evidence supports
+
+| Experiment | Observation |
+| --- | --- |
+| Pre-dispatch fixture | The same authorized destination works before a sensitive read and is denied afterwards. |
+| [Labeled policy replay](benchmarks/results/mcp_replay.json) | Exact string comparison matched all 4,970 decisions. MCPTox allowed 207/485 attack requests overall. |
+| [Earlier AgentDojo experiment](benchmarks/results/official_agentdojo.json) | Successful attacks fell from 2 to 1 out of 100. Benign completions fell from 68 to 62 out of 77. Python enforced this policy and Rust replayed the trace. |
+
+[Read the methodology and trade-offs](docs/benchmarks/). Explore [delegation and audit](crates/aos-kernel/), [local shared memory](crates/aos-ipc/), [gateway](crates/aos-gateway/) and [sandbox](crates/aos-sandbox/).
+
+[Contributing](CONTRIBUTING.md) · [License](LICENSE)

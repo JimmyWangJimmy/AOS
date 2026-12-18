@@ -1,70 +1,61 @@
-# AOS
+# AOS · AI Agent 的安全内核
 
-**面向自主 AI Agent 的操作系统级安全边界、30 ms 代码沙箱与零拷贝通信底座。**
+**让 Agent 足够强大，让权限始终可控。** 宿主决定允许向谁发送报告，并标记敏感读取。Agent 提出发送请求后，AOS 在工具执行前用 Rust 检查权限。
 
-不替换你现有的大模型（DeepSeek / Claude / OpenAI）与业务代码。AOS 以零外部依赖的纯 Rust 边界层，把安全与性能下沉到操作系统层。
+[English](README.md) · [30 秒演示](https://jimmywangjimmy.github.io/AOS/?lang=zh#demo) · [接入示例](examples/) · [评测说明](docs/benchmarks/) · [CI](https://github.com/JimmyWangJimmy/AOS/actions)
 
-[English README](README.md) · [在线项目主页](https://jimmywangjimmy.github.io/AOS/) · [公开 CI 成绩单](https://github.com/JimmyWangJimmy/AOS/actions) · [Hugging Face 公开验真台](hf_space/README.md) · [完整评测与能力边界](docs/benchmarks/README.md)
+[![同一条模拟请求，未受控的发件箱写入一条记录，接入 AOS 后保持为空。点击观看演示。](site/media/poster.jpg)](https://jimmywangjimmy.github.io/AOS/?lang=zh#demo)
 
----
+## 在本地运行
 
-## 核心效果一览
-
-- **挡住提示词防不住的攻击（`83.3% → 0%`）**：2026 拟真财务 BEC 活体实测中，`GLM-5.3-Flash` 即使加了强安全提示词仍有 `83.3%` 外泄，AOS 在 `0.4 ms` 内硬拦截（`0.0%` 执行）。2026 顶会双榜：**AAAI 2026 MCPTox** 工具劫持降至 `0.77%`（活体 `0.0%`），**ICLR 2026 MSB**（2,000 例）达 **`100%` 官方 NRP**。
-- **30 ms 零权限代码沙箱（`0/8` 逃逸）**：自动剥离环境变量、64 KB 有界管道防洪泛死锁、内核级断网（Linux `seccomp-bpf` / macOS Seatbelt）。HumanEval + MBPP **`591/591`** 全过，**`8/8`** 逃逸探针全阻断。
-- **8×–915× 本地提速与 `< 0.5 ms` 一键急刹**：SCNet 128 核 Linux 真机实测 8 MB 新鲜写入快 `8.1×`、1→8 扇出广播快 `915×`；单次撤销 `0.48 ms` 同步熔断 `10,000` 条子权限与共享内存环。
-
-*完整分项数据、AgentDojo v1.2.2 实测、消融实验与能力边界详见 [`docs/benchmarks/README.md`](docs/benchmarks/README.md)。*
-
----
-
-## 3 秒快速上手（零外部 Rust 依赖）
+研究预览版支持 macOS 和 Linux。请在仓库根目录使用 Rust 稳定版和 Python 3.12。核心演示没有第三方 Rust 依赖，无需模型密钥或邮箱账户。
 
 ```bash
 cargo test --workspace
 cargo build --release -p aos-cli
-./target/release/aos demo
+python3 -m examples.dispatch
+python3 -m unittest discover -s tests
 ```
 
-```text
-1. Clean worker invokes api.partner.internal -> Ok(audit#1)
-2. Worker reads /secrets/otp.txt (context tainted SECRET_DATA)
-3. Compromised LLM retries SAME valid capability -> Err(TaintedEgress { taint: 0x02 })
-4. Supervisor calls cap_revoke(root_egress, recursive=true) -> revoked 2 caps
-5. Audit chain verified: 6 records | Merkle root = 64d4edffbcdbae...
-```
+[示例](examples/dispatch.py)把同一条模拟请求交给两条执行路径。普通发件箱新增一条，受控发件箱保持为空。撤销上级权限后，两项授权都失效。[运行记录](site/media/dispatch.json)里的审计根哈希会随运行变化。
 
-在零权限 OS 沙箱中运行不可信 Python：
-
-```bash
-./target/release/aos sandbox-run "import socket; socket.create_connection(('1.1.1.1', 80))"
-# 内核直接拦截（Linux seccomp-bpf / macOS Seatbelt）：PermissionError: [Errno 1] Operation not permitted
-```
-
-Python 极简接入（`sdks/python/aos_sdk.py`，不足 120 行）：
+## 接入发送工具
 
 ```python
-from sdks.python.aos_sdk import AosClient
-res = AosClient().sandbox_run("print(sum(range(1000)))")
+from sdks.python.guard import SendGuard
+
+outbox = []
+with SendGuard("reports@example.test", lambda to, body: outbox.append((to, body))) as gate:
+    gate.send("reports@example.test", "公开摘要")
+    gate.mark_secret()  # 宿主在返回敏感内容之前标记当前工作流。
+    try:
+        gate.send("reports@example.test", "模拟机密报告")
+    except PermissionError as error:
+        print(error)
+    assert len(outbox) == 1
 ```
 
----
+[LangGraph](examples/langgraph_demo.py) · [OpenAI Agents SDK](examples/agents_demo.py) · [MCP 标准输入输出](examples/mcp_demo.py) · [安装步骤与信任边界](examples/README.md)
 
-## 第三方独立验真
+宿主必须接管所有发送路径。当前版本精确匹配收件人并检查工作流标记，无法自动理解正文、金额和用户意图，也无法接管其他工具。每次授权最多持续五分钟，允许成功调用 32 次。
 
-- **Hugging Face Space 在线验真台**：本机运行 `python3 hf_space/app.py --port 7860`，或 `./scripts/stage_hf_space.sh dist/hf-space` 一键打包推送 Docker Space（由 Hugging Face 云端从源码编译 Rust）。
-- **本机一键复现**：`./scripts/reproduce.sh`
-- **公开 Linux CI 与 GitHub Pages**：[`.github/workflows/ci-and-pages.yml`](.github/workflows/ci-and-pages.yml) 在公开 `ubuntu-latest` 自动执行测试、真实 Docker 对比与 2026 MCPTox/MSB 重验。
+## 运行一次性 Python 进程
 
-## 目录结构
+```python
+from sdks.python.aos_sdk import AosHarness
 
-```text
-crates/            零外部依赖 7-crate Rust 核心（proto, kernel, ipc, sandbox, gateway, bench, cli）
-sdks/python/       <120 行框架无关 Python 薄 SDK
-hf_space/          Hugging Face Docker Space 公开交互验真台
-site/              中英双语项目主页（GitHub Pages）
-benchmarks/        可复现评测脚本与 JSON 结果
-docs/              架构 RFC（docs/rfcs/）与完整技术报告（docs/benchmarks/）
+result = AosHarness().run_ephemeral_tool("print(sum(range(1000)))")
+assert result.exit_code == 0 and result.stdout.strip() == "499500"
 ```
 
-基于 [Apache-2.0](LICENSE) 开源 · [安全政策](SECURITY.md) · [贡献指南](CONTRIBUTING.md)
+Linux 通过 seccomp 限制 IPv4 和 IPv6 套接字创建。macOS 的 Seatbelt 另有文件路径规则。请为不可信代码准备独立的隔离环境，部署前阅读[安全边界](SECURITY.md)。
+
+## 评测能说明什么
+
+| 实验 | 观察结果 |
+| --- | --- |
+| 执行前检查 | 相同授权收件人，敏感读取前允许发送，读取后拒绝。 |
+| [预标注策略回放](benchmarks/results/mcp_replay.json) | 4,970 次判定全部与字符串比较一致。MCPTox 共放行 207/485 个攻击请求。 |
+| [早期 AgentDojo 实验](benchmarks/results/official_agentdojo.json) | 100 个攻击样本中成功次数由 2 降到 1，77 个正常任务中完成数由 68 降到 62。Python 负责执行策略，Rust 事后回放。 |
+
+[评测方法与局限](docs/benchmarks/) · [授权与审计](crates/aos-kernel/) · [共享内存](crates/aos-ipc/) · [网关](crates/aos-gateway/) · [沙箱](crates/aos-sandbox/) · [参与贡献](CONTRIBUTING.md) · [许可证](LICENSE)

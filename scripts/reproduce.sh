@@ -14,7 +14,9 @@ cp benchmarks/results/latest.json site/data/benchmarks.json
 echo "[4/4] Running live boundary demo & ultra-thin Python SDK check..."
 ./target/release/aos demo
 python3 sdks/python/aos_sdk.py
+python3 -m examples.dispatch
+python3 -m unittest discover -s tests
 
 echo ""
-echo "All verification checks passed! Serve the Project Page locally with:"
+echo "Local core checks passed! Serve the Project Page locally with:"
 echo "  python3 -m http.server 8080 -d site"

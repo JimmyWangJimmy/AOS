@@ -46,7 +46,7 @@ class AosHarness:
                 self.aos_bin = found
 
     def run_ephemeral_tool(self, python_code: str) -> SandboxExecResult:
-        """Executes LLM-generated Python code inside AOS's zero-ambient-authority OS sandbox."""
+        """Executes LLM-generated Python code inside AOS's platform-specific Python sandbox."""
         proc = subprocess.run(
             [self.aos_bin, "sandbox-run", python_code],
             capture_output=True,
@@ -76,6 +76,6 @@ class AosHarness:
 
 if __name__ == "__main__":
     harness = AosHarness()
-    res = harness.run_ephemeral_tool("print('hello from zero-authority AOS sandbox:', 6 * 7)")
+    res = harness.run_ephemeral_tool("print('hello from AOS sandbox:', 6 * 7)")
     print(f"[{res.backend}] exit={res.exit_code} elapsed={res.elapsed_us}us sha256={res.code_sha256[:12]}...")
     print(res.stdout.strip())

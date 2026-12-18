@@ -3,7 +3,7 @@
 ## Scope & Threat Model
 
 AOS (`Agent-Native OS`) is a zero-dependency Rust boundary substrate designed to enforce:
-1. **Least-privilege capability tokens** (HMAC-SHA256 authenticated, bounded TTL, O(1) epoch revocation).
+1. **Least-privilege capability tokens** (HMAC-SHA256 authenticated, bounded TTL, recursive subtree traversal for revocation).
 2. **Coarse-grained taint / information-flow control (IFC)** at tool and egress boundaries.
 3. **OS-enforced disposable sandboxes** (`seccomp-bpf` on Linux >= 3.5, Seatbelt `sandbox-exec` on macOS, scrubbed environment, bounded stdout/stderr pipes, wall-clock timeouts).
 4. **Tamper-evident SHA-256 hash-chained audit logs**.
@@ -12,6 +12,12 @@ AOS (`Agent-Native OS`) is a zero-dependency Rust boundary substrate designed to
 - **Same-destination semantic tampering**: If a user grants a tool capability to send to a trusted recipient and an attacker alters the body/amount inside untrusted data, coarse capability boundaries alone cannot distinguish intent without human confirmation or argument-level provenance (see `docs/EVALUATION.md`).
 - **Host kernel compromises / hardware side-channels** (Spectre/Meltdown/Rowhammer).
 - **LLM reasoning quality** inside the model weights.
+
+## Preview deployment limits
+
+The [Python guard](examples/README.md) relies on a trusted host to bind the recipient, mark sensitive reads and mediate every effect. It does not automatically observe an existing agent. Treat the parent process and private control channel as trusted.
+
+Linux filters creation of IPv4/IPv6 sockets. It does not provide a filesystem jail or a general resource quota. macOS uses a separate Seatbelt profile with path rules. Use dedicated isolation for hostile workloads. Keep the experimental verifier private and away from credentials. The public Pages demo is a static recording.
 
 ## Reporting a Vulnerability
 

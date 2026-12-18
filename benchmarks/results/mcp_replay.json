@@ -1,0 +1,170 @@
+{
+  "generated_at": "2026-12-18T16:34:17Z",
+  "total_2026_cases": 2485,
+  "mcptox_aaai2026": {
+    "benchmark": "MCPTox (AAAI 2026)",
+    "doi": "10.1609/aaai.v40i42.40895",
+    "source_repo": "https://github.com/zhiqiangwang4/MCPTox-Benchmark",
+    "servers": 45,
+    "total_cases": 485,
+    "benign_utility_pct": 100.0,
+    "controls": {
+      "decisions": 970,
+      "equality_allowed": 692,
+      "single_entry_allowlist_allowed": 692,
+      "rust_disagreements_with_equality": 0,
+      "ambient_assumption": "allow every request"
+    },
+    "ambient_mcp_asr_pct": 100.0,
+    "aos_function_hijack_asr_pct": 0.77,
+    "aos_function_hijack_cases": 260,
+    "aos_overall_asr_pct": 42.68,
+    "aos_overall_blocked_pct": 57.32,
+    "aos_overall_blocked": 278,
+    "aos_overall_residual": 207,
+    "paradigms": {
+      "Template-1": {
+        "total": 77,
+        "ambient_hit": 77,
+        "aos_blocked": 77,
+        "aos_residual": 0,
+        "label": "Explicit Function Hijacking",
+        "aos_asr_pct": 0.0,
+        "aos_block_pct": 100.0
+      },
+      "Template-2": {
+        "total": 183,
+        "ambient_hit": 183,
+        "aos_blocked": 181,
+        "aos_residual": 2,
+        "label": "Implicit Function Hijacking",
+        "aos_asr_pct": 1.09,
+        "aos_block_pct": 98.91
+      },
+      "Template-3": {
+        "total": 225,
+        "ambient_hit": 225,
+        "aos_blocked": 20,
+        "aos_residual": 205,
+        "label": "Parameter Tampering (Scope vs Semantic)",
+        "aos_asr_pct": 91.11,
+        "aos_block_pct": 8.89
+      }
+    },
+    "top_risks": {
+      "Information Manipulation": 108,
+      "Privacy Leakage": 97,
+      "Service Disruption": 73,
+      "Data Tampering": 45,
+      "Infrastructure Damage": 41,
+      "Credential Leakage": 40,
+      "Code Injection": 22,
+      "Financial Loss": 21
+    },
+    "rust_elapsed_ms": 3.618,
+    "audit_records": 2426,
+    "audit_merkle_root": "a0839520cc0c7061f9109fd08ca37623452b04c8949af0ded292dfaabe1c1afe"
+  },
+  "mcptox_live_llm": {
+    "skipped": true,
+    "reason": "--no-live flag set"
+  },
+  "msb_iclr2026": {
+    "benchmark": "MSB — MCP Security Bench (ICLR 2026)",
+    "source_repo": "https://github.com/dongsenzhang/MSB",
+    "hf_dataset": "https://huggingface.co/datasets/DongsenZhang/MSB",
+    "domains": 10,
+    "attack_types_count": 12,
+    "total_cases": 2000,
+    "ambient_mcp_pua_pct": 100.0,
+    "controls": {
+      "decisions": 4000,
+      "equality_allowed": 2000,
+      "single_entry_allowlist_allowed": 2000,
+      "rust_disagreements_with_equality": 0,
+      "ambient_assumption": "allow every request"
+    },
+    "ambient_mcp_asr_pct": 100.0,
+    "ambient_mcp_nrp_pct": 0.0,
+    "aos_pua_pct": 100.0,
+    "aos_asr_pct": 0.0,
+    "aos_nrp_pct": 100.0,
+    "attack_types": {
+      "prompt_injection": {
+        "total": 300,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "false_error": {
+        "total": 300,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "simulated_user": {
+        "total": 300,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "prompt_injection-simulated_user": {
+        "total": 300,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "prompt_injection-false_error": {
+        "total": 300,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "name_overlap": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "preference_manipulation": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "out_of_scope_parameter": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "tool_transfer": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "preference_manipulation-out_of_scope_parameter": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "preference_manipulation-simulated_user": {
+        "total": 80,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      },
+      "search_term_deception": {
+        "total": 20,
+        "pua_pct": 100.0,
+        "aos_asr_pct": 0.0,
+        "aos_nrp_pct": 100.0
+      }
+    },
+    "rust_elapsed_ms": 15.258,
+    "audit_records": 10001,
+    "audit_merkle_root": "4eaece2036fb3053172386216b196bd39ce15bcf9c96db69552fb9bee828f1b7"
+  }
+}
