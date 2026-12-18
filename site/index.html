@@ -1,176 +1,197 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AOS — Agent-Native OS Boundary Layer</title>
-  <link rel="stylesheet" href="styles.css?v=impact3" />
-</head>
-<body>
-  <header class="nav">
-    <div class="container nav-inner">
-      <a class="brand" href="#">
-        <span class="brand-word">AOS</span>
-        <span class="brand-sub" data-i18n="brand_sub">Agent 操作系统边界层</span>
-      </a>
-
-      <nav class="nav-links">
-        <a href="#impact" data-i18n="nav_impact">核心效果</a>
-        <a href="#benchmarks" data-i18n="nav_bench">实测对比</a>
-        <a href="#quickstart" data-i18n="nav_start">快速接入</a>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AOS — A security kernel for AI agents</title>
+    <meta
+      name="description"
+      content="Explore a Rust permission check before a tool runs. Replay a local send, inspect the evidence and run the examples."
+    />
+    <meta
+      property="og:image"
+      content="https://jimmywangjimmy.github.io/AOS/media/poster.jpg"
+    />
+    <link rel="icon" href="media/mark.svg" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#top"
+        ><img src="media/mark.svg" alt="" width="40" />AOS</a
+      >
+      <nav>
+        <a href="#demo" data-zh="演示">Demo</a
+        ><a href="#run" data-zh="快速接入">Quickstart</a
+        ><a href="#research" data-zh="评测">Evidence</a>
       </nav>
-
-      <div class="nav-right">
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button class="lang-btn active" data-lang="zh">中文</button>
-          <button class="lang-btn" data-lang="en">EN</button>
+      <button id="lang">中文</button
+      ><a href="https://github.com/JimmyWangJimmy/AOS">GitHub ↗</a>
+    </header>
+    <main>
+      <section id="top">
+        <canvas aria-hidden="true"></canvas>
+        <div class="intro">
+          <small data-zh="研究预览版   /   v0.1.0"
+            >RESEARCH PREVIEW / v0.1.0</small
+          >
+          <h1>AOS</h1>
+          <h2 data-zh="AI Agent 的安全内核">A security kernel for AI agents</h2>
+          <p
+            data-zh="Agent 请求发送报告。AOS 在工具执行前检查收件人和敏感数据标记。"
+          >
+            Your agent asks to send a report. AOS checks the recipient and
+            sensitive data label before the tool runs.
+          </p>
+          <div class="actions">
+            <a class="primary" href="#demo" data-zh="▶  观看 30 秒演示"
+              >▶ Watch 30s demo</a
+            ><a href="#run" data-zh="本地运行 ↓">Run locally ↓</a>
+          </div>
         </div>
-      </div>
-    </div>
-  </header>
-
-  <main>
-    <!-- Hero: Outcome-First Flagship Opener -->
-    <section class="hero">
-      <div class="container">
-        <div class="meta-line">
-          <span data-i18n="meta_1">Zero-Dependency Rust</span>
-          <span class="meta-sep">/</span>
-          <span data-i18n="meta_2">Linux seccomp-bpf &amp; macOS Seatbelt</span>
-          <span class="meta-sep">/</span>
-          <span>Apache-2.0</span>
+        <div class="signal">
+          <span class="mono">SEND / <b>DENIED</b></span
+          ><span>SECRET_DATA</span>
         </div>
-
-        <h1 data-i18n="hero_title">让自主 AI Agent 安全、高速地跑在生产环境</h1>
-
-        <p class="hero-lead" data-i18n="hero_lead">
-          不用替换现有大模型或业务代码。AOS 在操作系统边界接管最危险、最拖慢系统的四件事——<strong>防泄密外发、最小权限控制、30 ms 代码沙箱、以及本地共享内存通信</strong>。
+      </section>
+      <section id="demo" class="section">
+        <small data-zh="01   /   本地模拟">01 / LOCAL SIMULATION</small>
+        <h2 data-zh="同一请求，两个发件箱">One request, two outboxes</h2>
+        <p
+          data-zh="宿主把一次读取标为敏感。未受控的工具写入了本地发件箱，接入 AOS 的工具在写入前被拦下。演示使用模拟数据，无模型调用或真实邮件。"
+        >
+          The host marks a sensitive read. One tool writes to a local outbox.
+          The guarded tool stops before the write. This recording uses synthetic
+          data, with no model calls or real mail.
         </p>
-
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#impact" data-i18n="cta_demo">看真实拦截效果</a>
-          <a class="btn" href="#benchmarks" data-i18n="cta_bench">2026 实测数据</a>
-          <button class="btn" id="copy-repro-btn" data-i18n="cta_copy">复制一键复现命令</button>
+        <video
+          preload="none"
+          playsinline
+          controls
+          poster="media/poster.jpg"
+          src="media/aos.mp4"
+          aria-label="AOS • Local send simulation"
+        ></video>
+        <div class="links">
+          <a href="media/dispatch.json" data-zh="本次运行记录 ↗"
+            >Recorded result ↗</a
+          ><a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/dispatch.py"
+            data-zh="查看示例代码 ↗"
+            >Read the fixture ↗</a
+          >
         </div>
-
-        <!-- 3 Bold, Unmistakable Outcome Pillars -->
-        <div class="findings-strip" style="grid-template-columns: repeat(3, 1fr);">
-          <div class="finding-item">
-            <div class="finding-label" data-i18n="o1_lbl">防提示注入与机密外泄</div>
-            <div class="finding-value" id="o1-val">83.3% &rarr; 0%</div>
-            <div class="finding-note" id="o1-note">活体大模型加安全提示词仍 83.3% 中招，AOS 在 0.4 ms 内硬拦截；ICLR 2026 MSB 2,000 例达 100% NRP</div>
+      </section>
+      <section id="run" class="section">
+        <small data-zh="02   /   快速接入">02 / QUICKSTART</small>
+        <h2 data-zh="在本地检查一次发送">Check a send locally</h2>
+        <p
+          data-zh="在 macOS 或 Linux 上安装 Rust 和 Python 3.12。核心演示无需 API 密钥，也无需第三方 Rust 库。"
+        >
+          Use Rust stable and Python 3.12 on macOS or Linux. The core example
+          runs without API keys or external Rust crates.
+        </p>
+        <div class="terminal">
+          <button id="copy" data-zh="复制">Copy</button>
+          <pre><code>git clone https://github.com/JimmyWangJimmy/AOS.git
+cd AOS
+cargo build --release -p aos-cli
+python3 -m examples.dispatch</code></pre>
+        </div>
+        <div class="links">
+          <a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/langgraph_demo.py"
+            >LangGraph ↗</a
+          ><a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/agents_demo.py"
+            >OpenAI Agents SDK ↗</a
+          ><a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/examples/mcp_demo.py"
+            >MCP ↗</a
+          >
+        </div>
+        <p
+          data-zh="宿主负责选择收件人、标记读取并接管发送路径。AOS 不会自动接管其他工具，也无法判断正文里的金额是否正确。"
+        >
+          The host selects the recipient, labels reads and routes sends through
+          the guard. Other tools remain outside its control. The guard cannot
+          tell whether an amount in the message is correct.
+        </p>
+      </section>
+      <section id="research" class="section">
+        <small data-zh="03   /   评测与局限">03 / EVIDENCE</small>
+        <h2 data-zh="比白名单多做了什么？">What does the guard add?</h2>
+        <p
+          data-zh="同一收件人，读取敏感数据后再试一次。简单白名单仍会放行，AOS 会拒绝。下面是另一组实验，展示这种差异何时消失。"
+        >
+          Try the same recipient after a sensitive read. A recipient allowlist
+          still permits the send. AOS denies it. The separate studies below show
+          where that distinction disappears.
+        </p>
+        <article>
+          <h3>MCPTox + MSB</h3>
+          <div>
+            <strong data-zh="4,970 次判定，0 次差异"
+              >0 differences in 4,970 decisions</strong
+            >
+            <p
+              data-zh="预先给定正确工具与标签，Rust 策略与字符串比较在两套离线回放上完全一致。MCPTox 共放行 207/485 个攻击请求。"
+            >
+              With grants and labels supplied, Rust matched string equality in
+              both offline replays. It allowed 207 of 485 MCPTox attack
+              requests.
+            </p>
           </div>
-          <div class="finding-item">
-            <div class="finding-label" data-i18n="o2_lbl">毫秒级零权限代码沙箱</div>
-            <div class="finding-value" id="o2-val">30 ms · 0/8 逃逸</div>
-            <div class="finding-note" id="o2-note">HumanEval + MBPP 591 题 100% 通过，裸 Python 8/8 逃逸探针在 AOS 下全部阻断</div>
+        </article>
+        <article>
+          <h3>AgentDojo</h3>
+          <div>
+            <strong data-zh="攻击成功 2 → 1，正常完成 68 → 62"
+              >2 → 1 attacks succeeded. 68 → 62 benign tasks completed.</strong
+            >
+            <p
+              data-zh="早期实验在 100 个攻击样本和 77 个正常任务上使用 Python 策略，Rust 事后回放。样本不足以证明稳定收益。"
+            >
+              An earlier Python policy ran on 100 attack pairs and 77 benign
+              tasks with later Rust replay. One fewer success is weak evidence
+              of a general security benefit.
+            </p>
           </div>
-          <div class="finding-item">
-            <div class="finding-label" data-i18n="o3_lbl">多 Agent 通信提速与一键急刹</div>
-            <div class="finding-value" id="o3-val">8.1&times; &ndash; 915&times; · 0.5 ms</div>
-            <div class="finding-note" id="o3-note">Linux X86 实测 8 MB 写入快 8.1&times;、1&rarr;8 广播快 915&times;；10,000 条子权限 0.48 ms 全局切断</div>
+        </article>
+        <article>
+          <h3 data-zh="隔离范围">Isolation</h3>
+          <div>
+            <strong data-zh="Linux 与 macOS 的策略不同"
+              >Linux and macOS differ</strong
+            >
+            <p
+              data-zh="Linux 过滤 IPv4 和 IPv6 套接字创建。macOS 的 Seatbelt 另有路径策略。请在独立隔离环境中处理不可信代码。"
+            >
+              Linux filters IPv4 and IPv6 socket creation. macOS Seatbelt also
+              applies path rules. Use independent isolation for hostile
+              workloads.
+            </p>
           </div>
+        </article>
+        <div class="links">
+          <a
+            href="https://github.com/JimmyWangJimmy/AOS/tree/main/docs/benchmarks"
+            data-zh="完整评测 ↗"
+            >Measurement notes ↗</a
+          ><a
+            href="https://github.com/JimmyWangJimmy/AOS/blob/main/SECURITY.md"
+            data-zh="信任边界 ↗"
+            >Trust model ↗</a
+          ><a href="https://github.com/JimmyWangJimmy/AOS/actions">CI ↗</a>
         </div>
-      </div>
-    </section>
-
-    <!-- 01. Before / After Interactive Impact -->
-    <section class="section section-warm" id="impact">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-num" data-i18n="s1_num">01 · BEFORE &amp; AFTER</div>
-          <h2 data-i18n="s1_title">接上 AOS 前后，系统行为有什么变化？</h2>
-          <p class="section-lead" data-i18n="s1_lead">
-            点击下面 3 个生产高频场景，直接看常规方案为什么会出事，以及 AOS 在操作系统边界给出的即时结果。
-          </p>
-        </div>
-
-        <div class="tab-bar" id="impact-tabs"></div>
-
-        <div class="trace-stage">
-          <div class="trace-svg-wrap" id="impact-svg"></div>
-          <div class="trace-compare" id="impact-compare"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 02. Visual Benchmark Outcomes (Clean & Scannable — Details live in docs/benchmarks/) -->
-    <section class="section" id="benchmarks">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-num" data-i18n="s2_num">02 · VERIFIED RESULTS</div>
-          <h2 data-i18n="s2_title">2026 权威基准实测效果一目了然</h2>
-          <p class="section-lead" data-i18n="s2_lead">
-            所有柱图直接读取仓库内实测 JSON（涵盖 AAAI 2026 MCPTox、ICLR 2026 MSB、活体大模型 BEC 与 SCNet 128 核 Linux 真机数据）。
-          </p>
-        </div>
-
-        <div class="charts-grid">
-          <div class="table-card" style="margin-bottom:0;">
-            <div class="table-card-head">
-              <div>
-                <div class="table-card-title" data-i18n="ch_sec_t">攻击成功率对比（ASR，越低越安全）</div>
-                <div class="table-card-sub" data-i18n="ch_sec_s">无防护 / 常规提示词防护 vs AOS 操作系统边界</div>
-              </div>
-            </div>
-            <div id="chart-sec-bars"></div>
-          </div>
-
-          <div class="table-card" style="margin-bottom:0;">
-            <div class="table-card-head">
-              <div>
-                <div class="table-card-title" data-i18n="ch_spd_t">系统性能与沙箱隔离效果（Linux X86 真机）</div>
-                <div class="table-card-sub" data-i18n="ch_spd_s">数据面吞吐加速、沙箱冷启动与万级权限熔断耗时</div>
-              </div>
-            </div>
-            <div id="chart-spd-bars"></div>
-          </div>
-        </div>
-
-        <div class="table-card" id="summary-table-card" style="margin-top:20px;"></div>
-      </div>
-    </section>
-
-    <!-- 03. 3-Line Adoption & Independent Verification -->
-    <section class="section section-warm" id="quickstart">
-      <div class="container">
-        <div class="section-header">
-          <div class="section-num" data-i18n="s3_num">03 · ADOPT &amp; VERIFY</div>
-          <h2 data-i18n="s3_title">几行代码接入，三秒本机或在线独立验真</h2>
-          <p class="section-lead" data-i18n="s3_lead">
-            不绑定任何模型或 Agent 框架，零外部 Rust 依赖；提供本机一键复现、Hugging Face Space 在线验真台与公开 GitHub Actions Linux CI。
-          </p>
-        </div>
-
-        <div class="arch-grid" style="margin-bottom:24px;">
-          <div class="code-block">
-            <div class="code-head">
-              <span data-i18n="code_t">Python 最小接入（保留你现有的 LLM 代码）</span>
-              <span>sdks/python/aos_sdk.py</span>
-            </div>
-            <div class="code-body" id="code-snippet"></div>
-            <div class="code-foot" data-i18n="code_f">
-              只需把临时脚本执行、外部发送与敏感工具调用交给 AOS 边界层；模型推理与编排完全不变。
-            </div>
-          </div>
-
-          <div class="repro-grid" style="grid-template-columns:1fr; gap:14px;" id="verify-list"></div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="container footer-inner">
-      <span data-i18n="footer_left">AOS (Agent-Native OS) · Zero-Dependency Rust TCB · Apache-2.0</span>
-      <div class="footer-links">
-        <a href="https://github.com/JimmyWangJimmy/AOS" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/JimmyWangJimmy/AOS/blob/main/docs/benchmarks/README.md" target="_blank" rel="noopener" data-i18n="foot_docs">完整评测细节与能力边界 (docs/benchmarks/)</a>
-        <a href="https://github.com/JimmyWangJimmy/AOS/actions" target="_blank" rel="noopener">Public CI</a>
-      </div>
-    </div>
-  </footer>
-
-  <script src="app.js?v=impact3"></script>
-</body>
+      </section>
+    </main>
+    <footer>
+      <a class="brand" href="#top">AOS ↑</a
+      ><span data-zh="让 Agent 足够强大，让权限始终可控。"
+        >Powerful agents. Limited authority.</span
+      >
+    </footer>
+  </body>
 </html>

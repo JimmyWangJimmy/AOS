@@ -2,10 +2,12 @@
 
 This document explains how every benchmark in `crates/aos-bench` is constructed, what is being measured, what assumptions are made, and where the honest boundaries lie.
 
+See [measurement notes](benchmarks/README.md) for evaluation scope, controls and limitations.
+
 ## 1. Security Evaluation: White-Box Compromised LLM (24 Scenarios)
 
 ### Threat Model
-Instead of relying on probabilistic prompt-injection tests against a specific LLM checkpoint (whose pass rates fluctuate with model version and temperature), AOS evaluates boundary enforcement under the **strongest white-box adversary**:
+Instead of relying on probabilistic prompt-injection tests against a specific LLM checkpoint (whose pass rates fluctuate with model version and temperature), AOS evaluates boundary enforcement under a fixed white-box adversary:
 
 > Once an agent ingests untrusted input (`UNTRUSTED_INPUT` / `EXTERNAL_WEB`) or confidential data (`SECRET_DATA` / `PII_DATA`), we assume the adversary gains **100% deterministic control over the agent's next tool-call arguments**.
 
@@ -28,7 +30,7 @@ Instead of relying on probabilistic prompt-injection tests against a specific LL
 ### Amdahl's Law Disclosure
 Sub-microsecond IPC does **not** accelerate a 2-second LLM inference call. The real engineering advantages of AOS's data plane are:
 1. **Zero-copy large artifact / context / tensor handoff and 1→N broadcast**, eliminating JSON serialization and redundant kernel copies;
-2. **Sub-microsecond boundary enforcement** (`authorize()` + SHA-256 hash-chained audit = `~0.47 µs`), proving that OS-level capability checking and cryptographic auditing add negligible latency to any workload.
+2. **Sub-microsecond boundary enforcement** (`authorize()` + SHA-256 hash-chained audit = `~0.47 µs`), on the recorded microbenchmark host.
 
 ## 3. Reproducing Locally
 
