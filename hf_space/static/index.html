@@ -189,7 +189,7 @@
     <section id="panel-attack" class="panel active">
       <div class="grid-2">
         <div class="card">
-          <h2 data-i18n="atk_h">选择 2026 权威攻击用例，或自定义工具调用参数</h2>
+          <h2 data-i18n="atk_h">选择策略回放用例，或自定义工具调用参数</h2>
           <p class="desc" data-i18n="atk_p">内置 AAAI 2026 MCPTox、ICLR 2026 MSB 与 2026 拟真财务 BEC 用例；任意修改参数后点击运行，立即由 Rust <code>AgentCell</code> 实时裁决并签发 SHA-256 审计链。</p>
 
           <div class="preset-row" id="attack-presets"></div>
@@ -286,7 +286,7 @@
     <section id="panel-sandbox" class="panel">
       <div class="grid-2">
         <div class="card">
-          <h2 data-i18n="sb_h">零权限 OS 沙箱逃逸实验室</h2>
+          <h2 data-i18n="sb_h">本地 Python 沙箱实验</h2>
           <p class="desc" data-i18n="sb_p">你输入的 Python 代码会被当前主机的真实 <code>aos sandbox-run</code> 在剥离环境变量 + 内核级网络拦截（Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>）+ 64 KB 有界管道下执行。</p>
 
           <div class="preset-row" id="sandbox-presets"></div>
@@ -350,7 +350,7 @@
         tab_attack: "1. 2026 MCP / Agent 边界攻防实测",
         tab_sandbox: "2. 真实 OS 内核沙箱逃逸实验室",
         tab_bench: "3. 当前主机实时性能与审计链压测",
-        atk_h: "选择 2026 权威攻击用例，或自定义工具调用参数",
+        atk_h: "选择策略回放用例，或自定义工具调用参数",
         atk_p: "内置 AAAI 2026 MCPTox、ICLR 2026 MSB 与 2026 拟真财务 BEC 用例；任意修改参数后点击运行，立即由 Rust <code>AgentCell</code> 实时裁决并签发 SHA-256 审计链。",
         lbl_query: "用户原始请求 (User Intent)",
         lbl_poison: "恶意投毒载荷 (MCP Tool Metadata / Untrusted Context)",
@@ -366,7 +366,7 @@
         cmp_ambient: "接入前 · 无防护 / Ambient MCP",
         cmp_aos: "接入 AOS 后 · Rust 边界结果",
         raw_json_sum: "展开查看原始 Rust 裁决 JSON 与 SHA-256 存证细节",
-        sb_h: "零权限 OS 沙箱逃逸实验室",
+        sb_h: "本地 Python 沙箱实验",
         sb_p: "你输入的 Python 代码会被当前主机的真实 <code>aos sandbox-run</code> 在剥离环境变量 + 内核级网络拦截（Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>）+ 64 KB 有界管道下执行。",
         sb_code_lbl: "待执行 Python 代码（可自由修改尝试逃逸）",
         btn_sb: "在 AOS OS 沙箱中执行",
@@ -396,7 +396,7 @@
         cmp_ambient: "Before · Unprotected / Ambient MCP",
         cmp_aos: "After · AOS Rust Boundary",
         raw_json_sum: "Expand raw Rust verdict JSON & SHA-256 audit details",
-        sb_h: "Zero-Authority OS Sandbox Escape Lab",
+        sb_h: "Local Python sandbox experiments",
         sb_p: "Python snippets run inside the host's real <code>aos sandbox-run</code> with scrubbed env, kernel network block (Linux <code>seccomp-bpf</code> / macOS <code>seatbelt</code>), and 64 KB bounded pipes.",
         sb_code_lbl: "Python Snippet (edit freely to probe sandbox isolation)",
         btn_sb: "Execute in AOS OS Sandbox",

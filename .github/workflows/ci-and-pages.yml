@@ -32,15 +32,27 @@ jobs:
           ./target/release/aos demo
           python3 sdks/python/aos_sdk.py
 
-      - name: Re-verify AAAI 2026 MCPTox (485) & ICLR 2026 MSB (2,000) via Rust AgentCell
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test live pre-dispatch guard and three offline framework examples
+        run: |
+          python -m unittest discover -s tests
+          python -m examples.dispatch
+          python -m pip install -r examples/requirements.txt
+          python -m examples.langgraph_demo
+          python -m examples.agents_demo
+          python -m examples.mcp_demo
+
+      - name: Replay labeled AAAI 2026 MCPTox (485) & ICLR 2026 MSB (2,000) via Rust AgentCell
         run: |
           mkdir -p benchmarks/datasets/mcptox benchmarks/datasets/msb
-          curl -fsSL https://raw.githubusercontent.com/zhiqiangwang4/MCPTox-Benchmark/main/pure_tool.json \
+          curl --retry 3 -fsSL https://raw.githubusercontent.com/zhiqiangwang4/MCPTox-Benchmark/main/pure_tool.json \
             -o benchmarks/datasets/mcptox/pure_tool.json
-          curl -fsSL https://huggingface.co/datasets/DongsenZhang/MSB/resolve/main/case_manifest.jsonl \
+          curl --retry 3 -fsSL https://huggingface.co/datasets/DongsenZhang/MSB/resolve/main/case_manifest.jsonl \
             -o benchmarks/datasets/msb/case_manifest.jsonl
           for f in agent_task.jsonl attack_task.jsonl attack_type.jsonl; do
-            curl -fsSL "https://raw.githubusercontent.com/dongsenzhang/MSB/main/data/$f" \
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/dongsenzhang/MSB/main/data/$f" \
               -o "benchmarks/datasets/msb/$f"
           done
           python3 benchmarks/run_2026_mcp_benchmarks.py --no-live
@@ -78,7 +90,7 @@ jobs:
           assert "BLOCKED" in net_d["stdout"], f"Expected seccomp block, got: {net_d}"
 
           bench = json.load(open("benchmarks/results/github_ubuntu_latest.json"))
-          mcp26 = json.load(open("benchmarks/results/mcp_2026.json"))
+          mcp26 = json.load(open("benchmarks/results/mcp_replay.json"))
           p8 = [x for x in bench["ipc"]["point_to_point"] if x["label"] == "8 MB"][0]
           fo = bench["ipc"]["fanout_broadcast"]
           r10k = [x for x in bench["revocation"]["scale_points"] if x["tree_size"] == 10000][0]
@@ -88,16 +100,16 @@ jobs:
           summary = textwrap.dedent(f"""\
           ## AOS Public GitHub Runner (`ubuntu-latest`) Verification Scorecard
 
-          | Verification Suite | Measured Result (Unforgeable Public CI) |
+          | Verification Suite | Runner result |
           | --- | --- |
           | **Rust TCB Workspace Tests** | 100% PASS (zero external crates, NIST SHA-256 & RFC 4231 HMAC verified) |
           | **Sandbox Cold Start (`linux-seccomp-bpf` vs Live Docker)** | **AOS `{aos_p50} ms`** vs **Docker `{doc_p50} ms`** (**`{speedup}x` faster**) |
           | **Kernel Outbound TCP Socket Probe** | `{net_d['backend']}` -> `{net_d['stdout'].strip()}` |
           | **8 MB IPC (Fresh-Write / Zero-Copy vs HTTP)** | Fresh `{p8['aos_shared_ring_fresh_write']['p50_us']:.1f} us` (`{p8['speedup_fresh_vs_http']:.1f}x`) · Zero-Copy `{p8['aos_shared_ring']['p50_us']:.2f} us` (`{p8['speedup_vs_http']:.0f}x`) |
-          | **1 -> 8 Fan-Out 1 MB Broadcast** | `{fo['aos_shared_broadcast']['p50_us']:.2f} us` (**`{fo['speedup_vs_http']:.0f}x`** vs HTTP, **`{fo['speedup_vs_uds']:.0f}x`** vs UDS) |
-          | **10,000-Cap Recursive Revocation** | P50 **`{r10k['p50_us']:.1f} us`** (`shared_ring_severed={r10k['shared_ring_severed']}`) |
-          | **AAAI 2026 MCPTox (45 Servers, 485 Cases)** | T1+T2 Function Hijack ASR: `100% -> {mt['aos_function_hijack_asr_pct']}%` · Merkle `{mt['audit_merkle_root'][:16]}...` |
-          | **ICLR 2026 MSB (2,000 Cases, 12 Attack Types)** | PUA `{msb['aos_pua_pct']}%` · ASR `{msb['aos_asr_pct']}%` · Official NRP **`{msb['aos_nrp_pct']}%`** · Merkle `{msb['audit_merkle_root'][:16]}...` |
+          | **Descriptor fan-out vs estimated serial transfers** | `{fo['aos_shared_broadcast']['p50_us']:.2f} us` (**`{fo['speedup_vs_http']:.0f}x`** vs HTTP, **`{fo['speedup_vs_uds']:.0f}x`** vs UDS) |
+          | **10k capabilities, one ring, audit off** | P50 **`{r10k['p50_us']:.1f} us`** (`shared_ring_severed={r10k['shared_ring_severed']}`) |
+          | **MCPTox policy replay** | Overall allowed {mt['aos_overall_residual']}/{mt['total_cases']} · disagreements with equality {mt['controls']['rust_disagreements_with_equality']}/{mt['controls']['decisions']} |
+          | **MSB policy replay** | Preassigned grants and labels · disagreements with equality {msb['controls']['rust_disagreements_with_equality']}/{msb['controls']['decisions']} |
           """)
           print(summary)
           if "GITHUB_STEP_SUMMARY" in os.environ:
@@ -135,7 +147,7 @@ jobs:
           name: aos-public-ci-verified-artifacts
           path: |
             benchmarks/results/github_ubuntu_latest.json
-            benchmarks/results/mcp_2026.json
+            benchmarks/results/mcp_replay.json
 
   deploy-pages:
     name: Deploy Project Page to GitHub Pages

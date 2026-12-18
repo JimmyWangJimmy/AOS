@@ -1,3 +1,4 @@
+mod guard;
 use std::env;
 use std::fs;
 use std::io::{self, BufRead};
@@ -22,6 +23,7 @@ fn main() {
     match args[1].as_str() {
         "bench" => handle_bench(&args[2..]),
         "demo" => handle_demo(),
+        "guard" => guard::serve(),
         "sandbox-run" => handle_sandbox_run(&args[2..]),
         "eval-injecagent" => handle_eval_injecagent(),
         "eval-asb" => handle_eval_asb(),
@@ -31,7 +33,7 @@ fn main() {
 }
 
 fn print_usage() {
-    println!("AOS — Agent-Native OS Layer (Zero-Dependency Rust TCB)");
+    println!("AOS — Security kernel for AI agents (research preview)");
     println!();
     println!("USAGE:");
     println!("  aos bench all [--out <path.json>]   Run all 4 comparative benchmark suites");
@@ -40,7 +42,8 @@ fn print_usage() {
     println!("  aos bench revocation                Run recursive delegation-tree revocation bench");
     println!("  aos bench sandbox                   Run Ephemeral Tool Forge & Cell Federation bench");
     println!("  aos demo                            Run end-to-end security + revocation + audit demo");
-    println!("  aos sandbox-run <python-code>       Execute disposable code in zero-authority OS sandbox");
+    println!("  aos guard                           Serve a trusted host over private stdin and stdout");
+    println!("  aos sandbox-run <python-code>       Execute disposable code in platform-dependent Python sandbox");
 }
 
 fn handle_bench(args: &[String]) {
