@@ -4,6 +4,8 @@
 
 **Scope matters.** Ordinary apps are observed only. File and network restrictions apply to a new command started through Guard. Signing and activating a separate system pilot requires Apple approvals. Installing the preview changes no system settings.
 
+![Idle dashboard with start control at the top right](macos/idle.png)
+
 ![AOS Guard dashboard with example processes, Chinese UI](../site/media/guard.png)
 
 ## Run locally
