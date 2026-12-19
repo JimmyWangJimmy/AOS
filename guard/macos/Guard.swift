@@ -321,7 +321,7 @@ struct Dashboard: View {
           if !Task.isCancelled { model.scan() }
         }
       }
-      .onChange(of: model.power) { state in
+      .onReceive(model.$power) { state in
         if state != .ready { confirm = false }
       }
       .alert("启动只读会话？", isPresented: $confirm) {
@@ -526,11 +526,13 @@ struct GuardMenu: View {
     }
     if CommandLine.arguments.contains("--render") {
       let model = Model.shared
-      model.showPreview()
-      model.rows = [
-        Observed(pid: 101, name: "Claude", files: 22, sockets: 1),
-        Observed(pid: 102, name: "Codex", files: 8, sockets: 0),
-      ]
+      if !CommandLine.arguments.contains("--idle") {
+        model.showPreview()
+        model.rows = [
+          Observed(pid: 101, name: "Claude", files: 22, sockets: 1),
+          Observed(pid: 102, name: "Codex", files: 8, sockets: 0),
+        ]
+      }
       let renderer = ImageRenderer(content: Dashboard(model: model).frame(width: 980, height: 665))
       guard let image = renderer.cgImage,
         let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])

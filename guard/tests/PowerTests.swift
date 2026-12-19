@@ -22,6 +22,16 @@ import Foundation
     precondition(!m.monitoring && m.power == .off)
     m.start()
     precondition(!m.running)
+    if CommandLine.arguments.contains("--failure") {
+      m.togglePower()
+      try await waitFor { m.power == .failed }
+      m.start()
+      precondition(!m.running && !m.monitoring)
+      m.shutdown()
+      precondition(m.power == .off)
+      print("Failed self-check leaves monitoring and launches disabled")
+      return
+    }
     m.togglePower()
     precondition(m.power == .checking && !m.monitoring)
     m.togglePower()

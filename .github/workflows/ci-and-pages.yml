@@ -34,7 +34,15 @@ jobs:
         run: |
           swiftc -DGUARD_TESTS -swift-version 5 -parse-as-library guard/macos/Guard.swift guard/tests/PowerTests.swift -o dist/power-tests
           dist/power-tests "$PWD/dist/AOS Guard.app/Contents/Helpers/aos"
+          dist/power-tests /usr/bin/false --failure
           "dist/AOS Guard.app/Contents/MacOS/AOSGuard" --render "$PWD/dist/guard.png"
+          "dist/AOS Guard.app/Contents/MacOS/AOSGuard" --render --idle "$PWD/dist/idle.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guard-window-previews
+          path: dist/*.png
+      - name: Open and quit a disposable app with Finder shortcuts
+        run: |
           bash guard/tests/shortcuts.sh
       - name: Exercise the SDK-bundled Claude CLI against a loopback fixture
         run: |
@@ -44,9 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: aos-guard-local-preview
-          path: |
-            dist/AOS-Guard-macOS-*.zip*
-            dist/guard.png
+          path: dist/AOS-Guard-macOS-*.zip*
   linux-verify-and-bench:
     name: Public Linux X86_64 Verify, Live Docker & 2026 MCP Audit
     runs-on: ubuntu-latest
