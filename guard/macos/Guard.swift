@@ -34,7 +34,28 @@ enum Pane: String, CaseIterable {
   }
 }
 
+#if GUARD_TESTS
+private let engine = URL(fileURLWithPath: CommandLine.arguments[1])
+#else
 private let engine = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/aos")
+#endif
+
+enum Power: String {
+  case off = "已关闭"
+  case checking = "正在自检"
+  case ready = "已启动"
+  case closing = "正在关闭"
+  case failed = "自检失败"
+
+  var action: String {
+    switch self {
+    case .off: return "一键启动"
+    case .checking, .ready: return "一键关闭"
+    case .closing: return "正在关闭…"
+    case .failed: return "重新启动"
+    }
+  }
+}
 
 // Drain even after reaching the display limit. No child text is parsed as a policy event.
 private func collect(_ pipe: Pipe) -> String {
@@ -77,14 +98,20 @@ private func invoke(_ args: [String], process: Process = Process()) throws -> (I
   @Published var port = ""
   @Published var console = ""
   @Published var checks = ""
-  @Published var passed = false
-  @Published var testing = false
+  @Published private(set) var power = Power.off
+  var passed: Bool { power == .ready }
+  var monitoring: Bool { passed && !paused }
+  private var testing = false
   @Published var running = false
   @Published var stopping = false
-  @Published var monitoring = true
+  @Published private(set) var paused = false
   private var scanning = false
   private var session: Process?
 
+  fileprivate func showPreview() {
+    power = .ready
+    status = "预览样例"
+  }
   func log(_ message: String) {
     events.insert(Event(message: message), at: 0)
     if events.count > 200 { events.removeLast() }
@@ -93,7 +120,10 @@ private func invoke(_ args: [String], process: Process = Process()) throws -> (I
     guard monitoring && !scanning else { return }
     scanning = true
     Task {
-      defer { scanning = false }
+      defer {
+        scanning = false
+        finishShutdown()
+      }
       let next: [Observed]? = await Task.detached {
         guard let (code, text) = try? invoke(["inventory"]), code == 0 else { return nil }
         return try? JSONDecoder().decode([Observed].self, from: Data(text.utf8))
@@ -114,17 +144,53 @@ private func invoke(_ args: [String], process: Process = Process()) throws -> (I
       status = "更新于 " + Date().formatted(date: .omitted, time: .standard)
     }
   }
+  func togglePower() {
+    switch power {
+    case .off, .failed: check()
+    case .checking, .ready: shutdown()
+    case .closing: break
+    }
+  }
+  func toggleScan() {
+    guard passed else { return }
+    paused.toggle()
+    if monitoring { scan() }
+  }
+  func shutdown() {
+    guard power != .closing && power != .off else { return }
+    power = .closing
+    rows = []
+    status = "等待检查"
+    paused = false
+    stop()
+    finishShutdown()
+  }
+  private func finishShutdown() {
+    // Revoke launch permission immediately, but report off only after all helpers drain.
+    guard power == .closing && !running && !scanning && !testing else { return }
+    power = .off
+    log("已关闭扫描和受限启动")
+  }
   func check() {
-    guard !testing else { return }
+    guard !testing && !running && power != .closing else { return }
     testing = true
-    passed = false
+    power = .checking
+    paused = false
+    rows = []
+    status = "等待检查"
     checks = "正在本地验证文件与网络边界…"
     Task {
       let result = await Task.detached { try? invoke(["doctor"]) }.value
-      passed = result?.0 == 0
-      checks = result?.1 ?? "无法启动 AOS"
       testing = false
-      log(passed ? "自检通过" : "自检失败，已停用受限启动")
+      guard power == .checking else {
+        checks = "已关闭，本次检查结果已丢弃。"
+        finishShutdown()
+        return
+      }
+      checks = result?.1 ?? "无法启动 AOS"
+      power = result?.0 == 0 ? .ready : .failed
+      log(passed ? "自检通过，已启动扫描和受限启动" : "自检失败，已停用受限启动")
+      if passed { scan() }
     }
   }
   var valid: Bool {
@@ -150,6 +216,7 @@ private func invoke(_ args: [String], process: Process = Process()) throws -> (I
       session = nil
       running = false
       stopping = false
+      finishShutdown()
       scan()
     }
   }
@@ -182,7 +249,6 @@ struct Action: ButtonStyle {
 struct Dashboard: View {
   @ObservedObject var model: Model
   @State private var confirm = false
-  private let timer = Timer.publish(every: 6, on: .main, in: .common).autoconnect()
   var body: some View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 8) {
@@ -208,6 +274,12 @@ struct Dashboard: View {
           }.buttonStyle(.plain).foregroundStyle(model.pane == page ? mint : muted)
         }
         Spacer()
+        Button {
+          NSApp.terminate(nil)
+        } label: {
+          Label("退出 AOS Guard", systemImage: "rectangle.portrait.and.arrow.right")
+            .padding(10).contentShape(Rectangle())
+        }.buttonStyle(.plain).foregroundStyle(muted).help("停止本次会话并退出应用 ⌘Q")
         Text("macOS   /   PREVIEW").font(.system(size: 11, design: .monospaced)).foregroundStyle(
           muted
         ).padding(10)
@@ -217,9 +289,20 @@ struct Dashboard: View {
           Text(model.pane.rawValue).font(.system(size: 27, weight: .bold))
           Spacer()
           if model.running {
-            Button(model.stopping ? "正在停止" : "停止本次会话") { model.stop() }.buttonStyle(Action())
+            Button(model.stopping ? "正在停止" : "仅停止会话") { model.stop() }.buttonStyle(Action())
               .disabled(model.stopping)
           }
+          if model.power != .closing {
+            HStack(spacing: 6) {
+              Circle().fill(model.passed ? mint : model.power == .off ? muted : Color.orange)
+                .frame(width: 7, height: 7)
+              Text(model.power.rawValue).foregroundStyle(muted)
+            }
+          }
+          Button { model.togglePower() } label: {
+            Label(model.power.action, systemImage: "power")
+          }.buttonStyle(Action(primary: true)).disabled(model.power == .closing)
+            .help(model.passed ? "停止扫描和本次受限会话，保留窗口" : "启动时自动检查文件和网络限制")
         }
         switch model.pane {
         case .overview: overview
@@ -231,7 +314,16 @@ struct Dashboard: View {
       }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }.background(ink).foregroundStyle(Color.white).preferredColorScheme(.dark).tint(mint)
       .frame(minWidth: 890, minHeight: 625)
-      .onReceive(timer) { _ in model.scan() }
+      .task(id: model.monitoring) {
+        guard model.monitoring else { return }
+        while !Task.isCancelled {
+          do { try await Task.sleep(nanoseconds: 6_000_000_000) } catch { return }
+          if !Task.isCancelled { model.scan() }
+        }
+      }
+      .onChange(of: model.power) { state in
+        if state != .ready { confirm = false }
+      }
       .alert("启动只读会话？", isPresented: $confirm) {
         Button("取消", role: .cancel) {}
         Button("确认启动") { model.start() }
@@ -242,26 +334,39 @@ struct Dashboard: View {
       }
   }
 
+  var overviewHint: String {
+    switch model.power {
+    case .off: return "点击「一键启动」自动自检并开始观察。已打开的应用不会被隔离。"
+    case .checking: return "正在检查本机文件与网络限制。通过后开始观察，不会自动运行命令。"
+    case .ready: return "其他应用仅供观察。「一键关闭」会停止扫描和当前受限会话。"
+    case .closing: return "正在等待本次任务结束。其他应用不受影响。"
+    case .failed: return "未启动扫描和受限会话。请查看自检结果。"
+    }
+  }
   var overview: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack(alignment: .center, spacing: 20) {
         Image(systemName: "eye").font(.system(size: 35)).foregroundStyle(.orange)
         VStack(alignment: .leading, spacing: 7) {
-          Text("整机仅观察").font(.system(size: 20, weight: .semibold))
-          Text("系统扩展未启用。其他方式打开的应用不受本会话策略约束。").foregroundStyle(muted).fixedSize(
-            horizontal: false, vertical: true)
+          Text("仅限制经 Guard 启动的命令").font(.system(size: 18, weight: .semibold))
+          Text(overviewHint).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
         }
         Spacer()
-        Button("受限启动") { model.pane = .launch }.buttonStyle(Action(primary: true))
+        if model.power == .failed {
+          Button("查看自检") { model.pane = .checks }.buttonStyle(Action())
+        } else if model.passed {
+          Button(model.running ? "查看会话" : "受限启动") { model.pane = .launch }.buttonStyle(Action())
+        }
       }.padding(20).background(surface, in: RoundedRectangle(cornerRadius: 12))
       HStack {
         Text("匹配的进程  ·  \(model.rows.count)").font(.headline)
         Spacer()
-        Text(model.monitoring ? model.status : "已暂停，显示上次结果").foregroundStyle(muted).font(.caption)
-        Button(model.monitoring ? "暂停扫描" : "恢复扫描") {
-          model.monitoring.toggle()
-          model.scan()
-        }.buttonStyle(Action())
+        if model.passed {
+          Text(model.paused ? "已暂停，显示上次结果" : model.status).foregroundStyle(muted).font(.caption)
+          Button(model.paused ? "恢复扫描" : "暂停扫描") {
+            model.toggleScan()
+          }.buttonStyle(Action())
+        }
       }.padding(.top, 10)
       row("应用名称", "进程号", "普通文件", "网络套接字", "识别方式").foregroundStyle(muted)
       Divider()
@@ -276,7 +381,10 @@ struct Dashboard: View {
     }
   }
   @ViewBuilder var processRows: some View {
-    if model.rows.isEmpty { Text("当前没有匹配的进程").foregroundStyle(muted).padding(30) }
+    if model.rows.isEmpty {
+      Text(model.passed ? (model.status == "扫描失败" ? "扫描失败" : "当前没有匹配的进程") : "未在扫描")
+        .foregroundStyle(muted).padding(30)
+    }
     ForEach(model.rows) { item in
       row(
         item.name, String(item.pid), item.files.map(String.init) ?? "—",
@@ -325,10 +433,7 @@ struct Dashboard: View {
           TextField("留空即断网", text: $model.port).frame(width: 135)
           Spacer()
           if !model.passed {
-            Button("先运行自检") {
-              model.pane = .checks
-              model.check()
-            }.buttonStyle(Action()).disabled(model.testing)
+            Text("先在右上角启动 Guard").foregroundStyle(muted)
           }
           Button("检查并启动") { confirm = true }.disabled(!model.passed || !model.valid).buttonStyle(
             Action(primary: true))
@@ -342,8 +447,8 @@ struct Dashboard: View {
   var verification: some View {
     VStack(alignment: .leading, spacing: 20) {
       Text("仅使用临时文件和本机 TCP 监听器。检查只对 AOS 启动的进程有效。").foregroundStyle(muted)
-      Button(model.testing ? "检查中…" : "运行本地检查") { model.check() }.buttonStyle(Action(primary: true))
-        .disabled(model.testing)
+      Button(model.passed ? "重新自检" : "启动并自检") { model.check() }.buttonStyle(Action())
+        .disabled(model.running || model.power == .checking || model.power == .closing)
       terminal(model.checks)
     }
   }
@@ -379,16 +484,35 @@ struct Dashboard: View {
 @MainActor final class Delegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    if !Model.shared.running { return .terminateNow }
-    Model.shared.stop()
+    Model.shared.shutdown()
+    if Model.shared.power == .off { return .terminateNow }
     Task {
-      while Model.shared.running { try? await Task.sleep(nanoseconds: 100_000_000) }
+      while Model.shared.power != .off { try? await Task.sleep(nanoseconds: 100_000_000) }
       sender.reply(toApplicationShouldTerminate: true)
     }
     return .terminateLater
   }
 }
 
+struct GuardMenu: View {
+  @ObservedObject var model: Model
+  @Environment(\.openWindow) private var openWindow
+  var body: some View {
+    Text("AOS Guard · " + model.power.rawValue)
+    Button(model.power.action) { model.togglePower() }.disabled(model.power == .closing)
+    if model.running {
+      Button("仅停止会话") { model.stop() }.disabled(model.stopping)
+    }
+    Divider()
+    Button("显示主窗口") {
+      openWindow(id: "main")
+      NSApp.activate(ignoringOtherApps: true)
+    }
+    Button("退出 AOS Guard") { NSApp.terminate(nil) }
+  }
+}
+
+#if !GUARD_TESTS
 @main struct GuardApp: App {
   @NSApplicationDelegateAdaptor(Delegate.self) var delegate
   init() {
@@ -402,7 +526,7 @@ struct Dashboard: View {
     }
     if CommandLine.arguments.contains("--render") {
       let model = Model.shared
-      model.status = "预览样例"
+      model.showPreview()
       model.rows = [
         Observed(pid: 101, name: "Claude", files: 22, sockets: 1),
         Observed(pid: 102, name: "Codex", files: 8, sockets: 0),
@@ -417,7 +541,11 @@ struct Dashboard: View {
   }
   var body: some Scene {
     Window("AOS Guard", id: "main") {
-      Dashboard(model: Model.shared).onAppear { Model.shared.scan() }
+      Dashboard(model: Model.shared)
     }.defaultSize(width: 980, height: 665)
+    MenuBarExtra("AOS Guard", systemImage: "shield.lefthalf.filled") {
+      GuardMenu(model: Model.shared)
+    }
   }
 }
+#endif

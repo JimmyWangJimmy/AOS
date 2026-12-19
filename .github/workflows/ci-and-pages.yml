@@ -30,6 +30,12 @@ jobs:
           ./scripts/build_guard.sh
           python3 guard/tests/sessions.py -v
           ./scripts/build_pilot.sh
+      - name: Verify Guard window and menu power controls
+        run: |
+          swiftc -DGUARD_TESTS -swift-version 5 -parse-as-library guard/macos/Guard.swift guard/tests/PowerTests.swift -o dist/power-tests
+          dist/power-tests "$PWD/dist/AOS Guard.app/Contents/Helpers/aos"
+          "dist/AOS Guard.app/Contents/MacOS/AOSGuard" --render "$PWD/dist/guard.png"
+          bash guard/tests/shortcuts.sh
       - name: Exercise the SDK-bundled Claude CLI against a loopback fixture
         run: |
           python3 -m pip install -r examples/claude-requirements.txt
@@ -38,7 +44,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: aos-guard-local-preview
-          path: dist/AOS-Guard-macOS-*.zip*
+          path: |
+            dist/AOS-Guard-macOS-*.zip*
+            dist/guard.png
   linux-verify-and-bench:
     name: Public Linux X86_64 Verify, Live Docker & 2026 MCP Audit
     runs-on: ubuntu-latest
