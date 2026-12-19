@@ -4,6 +4,8 @@
 
 **Scope matters.** Ordinary apps are observed only. File and network restrictions apply to a new command started through Guard. Signing and activating a separate system pilot requires Apple approvals. Installing the preview changes no system settings.
 
+![Idle dashboard with start control at the top right](macos/idle.png)
+
 ![AOS Guard dashboard with example processes, Chinese UI](../site/media/guard.png)
 
 ## Run locally
@@ -15,7 +17,11 @@ Use macOS 13 or later, Rust stable, Python 3.12, and recent Apple command line t
 open "dist/AOS Guard.app"
 ```
 
-The UI is in Chinese. Pick 防护自检 → 运行本地检查 to test your host. Choose 受限启动, select a reviewed project directory and a trusted executable. Each line in the argument field is a single argument. Confirm the directory, program and optional port. No shell interpolation takes place. The stop control targets the current Guard session only.
+The Chinese UI opens idle. Use 一键启动 at the top right or in the macOS shield menu. This runs a local self-check and enables scanning and session launches only on success. Commands require separate confirmation. 一键关闭 immediately blocks new launches, stops scanning and ends the current supervised session. The window stays open. Use 仅停止会话 to end just the session, or 退出 AOS Guard (⌘Q) to quit the app.
+
+For an installed copy, Finder can also [open](shortcuts/启动-AOS-Guard.command) or [quit](shortcuts/关闭-AOS-Guard.command) the app with a double click. These scripts target the personal or system Applications directory. They leave the installed version unchanged. Earlier builds start scanning on open.
+
+Choose 受限启动, select a reviewed project directory and a trusted executable. Each line in the argument field is a single argument. Confirm the directory, program and optional port. No shell interpolation takes place. The stop control targets the current Guard session only.
 
 For the CLI, use a disposable directory with no credentials.
 
